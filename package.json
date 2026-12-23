@@ -1,0 +1,17 @@
+{
+  "name": "toko-app",
+  "version": "1.0.0",
+  "description": "Aplikasi Toko POS Responsive - Zero Dependency & Hybrid Fallback",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "dependencies": {
+    "dotenv": "^17.4.2",
+    "mysql2": "^3.23.1"
+  }
+}

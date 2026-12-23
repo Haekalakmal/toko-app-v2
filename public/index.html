@@ -1,0 +1,2177 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Aplikasi Toko - Toko Inayah</title>
+  <link rel="stylesheet" href="style.css">
+  <!-- Google Fonts Outfit -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="light-theme">
+  <!-- Status Bar / Network Mode (Hybrid Mode Indicator) -->
+  <div id="connection-status" class="status-bar server-mode">
+    <span class="status-dot"></span>
+    <span id="status-text">Berjalan dalam Mode Server</span>
+  </div>
+
+  <!-- LOGIN CONTAINER -->
+  <main id="login-container" class="login-wrapper">
+    <div class="login-card">
+      <div class="login-header">
+        <div class="logo-icon">🛒</div>
+        <h1>Toko Inayah</h1>
+        <p>Silakan masuk untuk memulai transaksi</p>
+      </div>
+      
+      <div class="form-group">
+        <label for="login-username">Username</label>
+        <input type="text" id="login-username" placeholder="Masukkan Username">
+      </div>
+
+      <div class="form-group">
+        <label for="login-password">Password</label>
+        <input type="password" id="login-password" placeholder="Masukkan Password">
+      </div>
+
+      <button id="btn-login" class="btn btn-primary btn-block">Masuk Aplikasi</button>
+    </div>
+  </main>  <!-- APP CONTAINER (Setelah Login) -->
+  <div id="app-container" class="app-layout hidden">
+    <!-- Backdrop for Mobile Sidebar Drawer -->
+    <div id="sidebar-backdrop" class="sidebar-backdrop hidden"></div>
+
+    <!-- Sidebar Navigation (Desktop) / Slide-over Drawer (Mobile) -->
+    <aside class="sidebar" id="sidebar-nav">
+      <div class="sidebar-header">
+        <!-- Logo Row -->
+        <div class="sidebar-logo-row">
+          <div class="logo">🏪 Toko Inayah</div>
+          <div class="logo-icon-only">🏪</div>
+          <button id="btn-sidebar-toggle" class="btn-sidebar-toggle" title="Buka/Tutup Menu">☰</button>
+        </div>
+        <!-- User Info Row -->
+        <div class="user-info">
+          <span id="user-role-badge" class="role-badge staff">Staff</span>
+          <button id="btn-logout" class="btn-icon-only" title="Keluar">🚪</button>
+        </div>
+      </div>
+
+      <nav class="nav-menu">
+        <button class="nav-item active" data-target="view-pos" data-tooltip="Kasir">
+          <span class="nav-icon">💻</span> <span class="nav-text">Kasir</span>
+        </button>
+        <!-- Khusus Owner -->
+        <!-- Master Data Group -->
+        <div class="nav-group-label owner-only hidden"><span class="nav-text">Master Data</span></div>
+        <button class="nav-item owner-only hidden" data-target="view-master-kategori" data-tooltip="Master Kategori">
+          <span class="nav-icon">🏷️</span> <span class="nav-text">Kategori</span>
+        </button>
+        <button class="nav-item owner-only hidden" data-target="view-master-satuan" data-tooltip="Master Satuan">
+          <span class="nav-icon">📐</span> <span class="nav-text">Satuan</span>
+        </button>
+        <button class="nav-item owner-only hidden" data-target="view-master-produk" data-tooltip="Master Produk">
+          <span class="nav-icon">📦</span> <span class="nav-text">Produk</span>
+        </button>
+        <button class="nav-item owner-only hidden" data-target="view-master-qris" data-tooltip="Master QRIS">
+          <span class="nav-icon">📱</span> <span class="nav-text">Master QRIS</span>
+        </button>
+        <!-- Operasional Group -->
+        <div class="nav-group-label owner-only hidden"><span class="nav-text">Operasional</span></div>
+        <button class="nav-item owner-only hidden" data-target="view-adjust" data-tooltip="Adjust Stok (OPN)">
+          <span class="nav-icon">🔄</span> <span class="nav-text">Adjust Stok (OPN)</span>
+        </button>
+        <button class="nav-item owner-only hidden" data-target="view-reports" data-tooltip="Laporan Owner">
+          <span class="nav-icon">📈</span> <span class="nav-text">Laporan Owner</span>
+        </button>
+        <button class="nav-item owner-only hidden" data-target="view-staff" data-tooltip="Kelola Staff">
+          <span class="nav-icon">👥</span> <span class="nav-text">Kelola Staff</span>
+        </button>
+        <button class="nav-item owner-only hidden" data-target="view-approvals" data-tooltip="Persetujuan Batal">
+          <span class="nav-icon">⚖️</span> <span class="nav-text">Persetujuan Batal</span>
+        </button>
+        <!-- Khusus Staff -->
+        <button class="nav-item staff-only hidden" data-target="view-staff-reports" data-tooltip="Laporan Penjualan">
+          <span class="nav-icon">📊</span> <span class="nav-text">Laporan Penjualan</span>
+        </button>
+        <!-- Profil (All Users) -->
+        <button class="nav-item" data-target="view-profile" data-tooltip="Profil Saya">
+          <span class="nav-icon">👤</span> <span class="nav-text">Profil Saya</span>
+        </button>
+      </nav>
+    </aside>
+
+    <!-- Main Content Panel -->
+    <main class="main-content">
+      <!-- Modern Top Navbar matching screenshot -->
+      <header class="app-top-header">
+        <div class="top-header-left">
+          <button id="btn-mobile-menu-toggle" class="btn-top-menu" title="Buka Menu Navigasi">
+            <span>☰</span>
+          </button>
+          <h1 class="page-title" id="page-title-display">Kasir</h1>
+        </div>
+        <div class="top-header-right">
+          <div class="user-status-pill">
+            <div class="user-details-text">
+              <span class="user-display-name" id="top-user-name">Admin User</span>
+              <span class="user-online-badge"><span class="dot-online"></span> Online</span>
+            </div>
+            <div class="user-avatar-circle" id="top-user-avatar">A</div>
+          </div>
+        </div>
+      </header>
+
+      <!-- VIEW 1: KASIR POS (POINT OF SALES) -->
+      <section id="view-pos" class="app-view">
+        <div class="pos-layout">
+          <!-- Area Kiri: Search Bar, Dropdown Autocomplete, & Order Items Table -->
+          <div class="pos-main-panel">
+            <!-- 1. Search Bar with Live Autocomplete Dropdown -->
+            <div class="pos-search-box-wrapper">
+              <div class="pos-search-input-group">
+                <span class="barcode-scan-icon" title="Barcode Scanner">
+                  <!-- Classic Barcode SVG bars -->
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+                    <rect x="2" y="3" width="2" height="18"/>
+                    <rect x="5" y="3" width="1" height="18"/>
+                    <rect x="7" y="3" width="3" height="18"/>
+                    <rect x="11" y="3" width="1" height="18"/>
+                    <rect x="13" y="3" width="2" height="18"/>
+                    <rect x="16" y="3" width="1" height="18"/>
+                    <rect x="18" y="3" width="3" height="18"/>
+                  </svg>
+                </span>
+                <input type="text" id="pos-search" placeholder="Scan Barcode atau ketik nama produk..." autofocus autocomplete="off">
+                <span class="search-typing-indicator hidden" id="search-typing-indicator"><span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span></span><span class="search-shortcut-badge" id="search-shortcut-badge">F1</span>
+                <button id="btn-clear-search" class="btn-clear hidden" title="Hapus pencarian">✕</button>
+              </div>
+
+              <!-- Live Autocomplete / Search Results Dropdown (Shown in Screenshot 2) -->
+              <div id="pos-search-dropdown" class="pos-search-dropdown hidden">
+                <!-- Hasil pencarian barang dimuat dinamis via JS -->
+              </div>
+            </div>
+
+            <!-- 2. Order Table Card -->
+            <div class="pos-order-card">
+              <!-- Toolbar Pilihan Harga Transaksi -->
+              <div class="pos-order-card-toolbar">
+                <div class="pos-table-title-wrap">
+                  <span class="pos-cart-icon">🛒</span>
+                  <span class="pos-cart-title">Daftar Belanja</span>
+                </div>
+                <div class="pos-global-price-selector">
+                  <span class="global-price-label">Pilihan Harga:</span>
+                  <div class="global-price-pills">
+                    <button type="button" class="global-pill active" id="btn-global-retail" onclick="setDefaultPosPriceType('retail')" title="Gunakan Harga Jual (Default)">
+                      🏷️ Harga Jual
+                    </button>
+                    <button type="button" class="global-pill" id="btn-global-wholesale" onclick="setDefaultPosPriceType('wholesale')" title="Gunakan Harga Grosir">
+                      📦 Harga Grosir
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="pos-table-responsive custom-scrollbar">
+                <table class="pos-order-table">
+                  <thead>
+                    <tr>
+                      <th class="th-product">Produk</th>
+                      <th class="th-price">Harga & Tipe</th>
+                      <th class="th-qty">Qty</th>
+                      <th class="th-subtotal">Subtotal</th>
+                      <th class="th-action">
+                        <button type="button" id="btn-clear-cart" class="btn-clear-cart-header" title="Kosongkan Keranjang" style="background:transparent;border:none;cursor:pointer;font-size:1rem;padding:2px 4px;border-radius:4px;transition:opacity 0.2s;" onmouseover="this.style.opacity='0.7'" onmouseout="this.style.opacity='1'">🗑️</button>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody id="cart-list">
+                    <!-- Baris barang keranjang dimuat secara dinamis via updateCartUI() -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Area Kanan: Panel Pembayaran -->
+          <div class="pos-payment-panel" id="pos-payment-panel">
+            <div class="payment-card">
+              <div class="payment-card-header">
+                <h2 class="payment-card-title">Pembayaran</h2>
+                <span id="cart-item-count-badge" class="payment-item-count">0 Pcs</span>
+              </div>
+
+              <!-- Subtotal & Grand Total Box -->
+              <div class="payment-summary-box">
+                <div class="summary-line">
+                  <span class="summary-line-label">Subtotal Belanja:</span>
+                  <span id="cart-subtotal" class="summary-line-val">Rp 0</span>
+                </div>
+                <div class="summary-divider-dashed"></div>
+                <div class="summary-line grand-total-line">
+                  <span class="grand-total-label">TOTAL BELANJA:</span>
+                  <span id="cart-grand-total" class="grand-total-val">Rp 0</span>
+                </div>
+              </div>
+
+              <!-- METODE PEMBAYARAN -->
+              <div class="payment-methods-section">
+                <label class="methods-section-heading">METODE PEMBAYARAN</label>
+                
+                <div class="payment-methods-grid">
+                  <!-- Tunai -->
+                  <button type="button" class="btn-payment-method active" data-method="cash">
+                    <span class="method-icon">💵</span>
+                    <span class="method-name">Tunai</span>
+                  </button>
+                  <!-- QRIS -->
+                  <button type="button" class="btn-payment-method" data-method="qris" id="btn-method-qris">
+                    <span class="method-icon">🔲</span>
+                    <span class="method-name">Pembayaran QRIS</span>
+                  </button>
+                </div>
+                <!-- Hidden radios for backward compatibility with existing form logic -->
+                <div style="display:none;">
+                  <input type="radio" name="pos-payment-method" value="cash" checked id="radio-method-cash">
+                  <input type="radio" name="pos-payment-method" value="qris" id="radio-method-qris">
+                </div>
+              </div>
+
+              <!-- Dynamic Payment Input & Form Details -->
+              <div class="payment-input-details">
+                <!-- TUNAI (CASH) FORM -->
+                <div id="cash-payment-form" class="cash-details-form">
+                  <div class="cash-input-row">
+                    <label for="payment-received" class="cash-input-label">Uang Diterima (Rp)</label>
+                    <input type="text" inputmode="numeric" id="payment-received" placeholder="0" autocomplete="off">
+                  </div>
+                  <div class="quick-cash-row">
+                    <button type="button" class="quick-cash-btn" data-value="10000">+10k</button>
+                    <button type="button" class="quick-cash-btn" data-value="20000">+20k</button>
+                    <button type="button" class="quick-cash-btn" data-value="50000">+50k</button>
+                    <button type="button" class="quick-cash-btn" data-value="100000">+100k</button>
+                    <button type="button" class="quick-cash-btn exact-btn" id="btn-cash-exact">Uang Pas</button>
+                  </div>
+                  <div class="change-display-row" id="change-info-box">
+                    <span class="change-title">Kembalian:</span>
+                    <strong id="payment-change" class="change-amount">Rp 0</strong>
+                  </div>
+                </div>
+
+                <!-- QRIS DINAMIS BANNER -->
+                <div id="qris-payment-form" class="qris-details-form hidden">
+                  <div class="qris-ready-banner">
+                    <span class="qris-banner-icon">📱</span>
+                    <div>
+                      <h4 class="qris-banner-title">Pembayaran QRIS Dinamis</h4>
+                      <p class="qris-banner-desc">QRIS otomatis dibuat pas sesuai total tagihan saat tombol "Bayar & Cetak Struk" ditekan.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Action Checkout Button -->
+              <button id="btn-checkout" class="btn-checkout-print" disabled>
+                <span class="checkout-btn-icon">🖨️</span>
+                <span class="checkout-btn-text">Bayar & Cetak Struk</span>
+                <span class="checkout-btn-shortcut">ENTER</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Mobile Floating Sticky Bottom Bar (Visible on HP when items are in cart) -->
+        <div id="mobile-cart-bottom-bar" class="mobile-cart-bottom-bar hidden">
+          <div class="mobile-bar-info">
+            <span class="mobile-bar-qty" id="mobile-bar-qty">1 item</span>
+            <span class="mobile-bar-total" id="mobile-bar-total">Rp 0</span>
+          </div>
+          <button type="button" class="btn-mobile-goto-pay" id="btn-mobile-goto-pay">
+            <span>Bayar Sekarang</span> ➔
+          </button>
+        </div>
+      </section>
+
+      <!-- VIEW 3: ADJUST STOK (Owner Only) -->
+      <section id="view-adjust" class="app-view hidden">
+        <div class="adjust-layout">
+          <!-- Form Adjustment -->
+          <div class="card">
+            <div class="card-header">
+              <h2>Form Penyesuaian Stok</h2>
+            </div>
+            <form id="form-stock-adjust" class="card-body">
+              <!-- 1. Parameter Dokumen (Pilih Tipe Mutasi Dulu) -->
+              <div class="form-group" style="margin-bottom: 20px;">
+                <label style="font-weight: 600; color: var(--info);">Langkah 1: Pilih Tipe Mutasi Dokumen</label>
+                <div class="radio-group" style="margin-top: 6px;">
+                  <label class="radio-label">
+                    <input type="radio" name="adjust-type" value="GR" checked>
+                    <span class="radio-custom-btn">🟢 Barang Masuk (GR)</span>
+                  </label>
+                  <label class="radio-label">
+                    <input type="radio" name="adjust-type" value="GI">
+                    <span class="radio-custom-btn">🔴 Barang Keluar (GI)</span>
+                  </label>
+                  <label class="radio-label">
+                    <input type="radio" name="adjust-type" value="OPN">
+                    <span class="radio-custom-btn">🔵 Stock Opname (OPN)</span>
+                  </label>
+                </div>
+              </div>
+
+              <!-- 2. Area Input Barang to List -->
+              <div class="card" style="background-color: var(--bg-input); border: 1px dashed var(--border); padding: 16px; margin-bottom: 20px; box-shadow: none;">
+                <h4 style="font-size: 0.9rem; font-weight: 600; margin-bottom: 12px; color: var(--info);">Langkah 2: Tambah Barang ke List Penyesuaian</h4>
+                <div class="form-group" style="margin-bottom: 12px;">
+                  <label for="adjust-barcode-scan">Scan Barcode Barang (Pencari Cepat)</label>
+                  <input type="text" id="adjust-barcode-scan" placeholder="Scan barcode barang di sini...">
+                </div>
+
+                <div class="form-group" style="margin-bottom: 12px;">
+                  <label for="adjust-item-select">Pilih Barang</label>
+                  <select id="adjust-item-select">
+                    <option value="">-- Pilih Barang --</option>
+                    <!-- Diisi via JS -->
+                  </select>
+                  <div class="info-current-stock" id="adjust-current-stock-info"></div>
+                </div>
+
+                <div class="form-group" style="margin-bottom: 12px;">
+                  <label for="adjust-qty" id="label-adjust-qty">Kuantitas Masuk</label>
+                  <input type="number" id="adjust-qty" placeholder="Masukkan kuantitas...">
+                </div>
+
+                <button type="button" id="btn-add-to-adjust-list" class="btn btn-outline btn-block" style="padding: 8px 16px; font-size: 0.9rem;">+ Tambahkan ke List</button>
+              </div>
+
+              <!-- 3. Tabel Item Adjust Cart -->
+              <div class="form-group">
+                <label>Daftar Barang yang Di-adjust dalam Dokumen ini</label>
+                <div class="table-responsive" style="max-height: 220px; border: 1px solid var(--border); border-radius: var(--radius-sm); margin-top: 6px; background: rgba(0,0,0,0.1);">
+                  <table class="data-table" style="font-size: 0.85rem;">
+                    <thead>
+                      <tr>
+                        <th>Barcode</th>
+                        <th>Nama Barang</th>
+                        <th id="th-adjust-qty-header">Kuantitas Adjust</th>
+                        <th style="width: 80px;">Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody id="adjust-items-list-body">
+                      <tr><td colspan="4" style="text-align: center; color: var(--text-muted); padding: 16px;">Belum ada barang di list.</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <!-- 4. Keterangan / Notes Dokumen -->
+              <div class="form-group" style="margin-top: 20px;">
+                <label for="adjust-notes">Langkah 3: Keterangan / Notes Dokumen</label>
+                <textarea id="adjust-notes" placeholder="Tulis alasan penyesuaian untuk dokumen ini (wajib)..." rows="3" required></textarea>
+              </div>
+
+              <button type="submit" id="btn-submit-adjust" class="btn btn-primary btn-block" disabled>Simpan Penyesuaian Stok (1 Dokumen)</button>
+            </form>
+          </div>
+
+          <!-- Petunjuk Tipe Mutasi -->
+          <div class="card card-info">
+            <div class="card-header">
+              <h3>Panduan Mutasi Stok</h3>
+            </div>
+            <div class="card-body">
+              <ul class="guide-list">
+                <li><strong>Barang Masuk (GR):</strong> Digunakan saat restock barang dari distributor. Menambahkan jumlah stok yang sudah ada.</li>
+                <li><strong>Barang Keluar (GI):</strong> Digunakan jika ada barang yang kedaluwarsa, rusak, atau dicuri. Mengurangi stok saat ini.</li>
+                <li><strong>Stock Opname (OPN):</strong> Digunakan untuk mencocokkan stok di komputer dengan stok fisik di gudang. Mengganti angka stok lama menjadi angka fisik baru yang Anda ketikkan.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: LAPORAN OWNER (Owner Only) -->
+      <section id="view-reports" class="app-view hidden">
+        <!-- Modern Page Header Banner -->
+        <div class="report-page-header">
+          <div class="report-header-title-wrap">
+            <div class="report-header-icon-box">📊</div>
+            <div>
+              <div class="report-title-row">
+                <h2 class="report-main-title">Laporan & Analisis Toko</h2>
+                <span class="report-badge-role">Owner Access</span>
+              </div>
+              <p class="report-main-subtitle">Analisis real-time omset penjualan, log mutasi stok barang (GR/GI/OPN), valuasi aset modal, dan rincian buku stok produk.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Modern Pill Tab Navigation -->
+        <div class="report-modern-tabs">
+          <button class="report-tab-btn active" data-report="sales" type="button">
+            <span class="tab-btn-icon">📈</span>
+            <div class="tab-btn-text">
+              <span class="tab-btn-title">Penjualan & Omset</span>
+              <span class="tab-btn-desc">Arus kas & transaksi</span>
+            </div>
+          </button>
+          <button class="report-tab-btn" data-report="mutations" type="button">
+            <span class="tab-btn-icon">🔄</span>
+            <div class="tab-btn-text">
+              <span class="tab-btn-title">Mutasi Stok</span>
+              <span class="tab-btn-desc">Log GR, GI & Opname</span>
+            </div>
+          </button>
+          <button class="report-tab-btn" data-report="available-stock" type="button">
+            <span class="tab-btn-icon">📦</span>
+            <div class="tab-btn-text">
+              <span class="tab-btn-title">Stok & Valuasi Aset</span>
+              <span class="tab-btn-desc">Nilai aset modal barang</span>
+            </div>
+          </button>
+          <button class="report-tab-btn" data-report="stock-card" type="button">
+            <span class="tab-btn-icon">📖</span>
+            <div class="tab-btn-text">
+              <span class="tab-btn-title">Buku Stok Barang</span>
+              <span class="tab-btn-desc">Histori kartu stok produk</span>
+            </div>
+          </button>
+        </div>
+
+        <!-- TAB 1: LAPORAN PENJUALAN & OMSET -->
+        <div id="report-sales-panel" class="report-panel card">
+          <div class="report-toolbar-card">
+            <div class="report-toolbar-header">
+              <div class="report-toolbar-title-wrap">
+                <span class="report-panel-badge">Ringkasan Omset</span>
+                <h3 class="report-panel-title">Laporan Penjualan Transaksi</h3>
+              </div>
+              <div class="report-filter-bar">
+                <div class="filters-group">
+                  <div class="filter-input-wrap">
+                    <label for="sales-report-period" class="filter-label">Periode</label>
+                    <select id="sales-report-period" class="form-select-modern">
+                      <option value="daily">Harian</option>
+                      <option value="monthly">Bulanan</option>
+                    </select>
+                  </div>
+                  <div class="filter-input-wrap">
+                    <label for="sales-report-date-daily" class="filter-label">Pilih Tanggal</label>
+                    <input type="date" id="sales-report-date-daily" class="form-input-modern">
+                    <input type="month" id="sales-report-date-monthly" class="form-input-modern hidden">
+                  </div>
+                  <button id="btn-load-sales-report" class="btn btn-primary btn-report-action" type="button">
+                    <span>🔍</span> Tampilkan Laporan
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Summary Metric Cards -->
+          <div class="report-summary-cards">
+            <div class="summary-card card-metric-trx">
+              <div class="metric-icon-wrap icon-blue">🧾</div>
+              <div class="metric-content">
+                <h3>Total Transaksi</h3>
+                <span id="rep-sales-count" class="summary-val">0</span>
+                <p class="metric-note">Transaksi berhasil (Lunas)</p>
+              </div>
+            </div>
+            <div class="summary-card card-metric-omset">
+              <div class="metric-icon-wrap icon-green">💰</div>
+              <div class="metric-content">
+                <h3>Total Omset Penjualan</h3>
+                <span id="rep-sales-omset" class="summary-val text-success">Rp 0</span>
+                <p class="metric-note">Penerimaan kotor periode ini</p>
+              </div>
+            </div>
+            <div class="summary-card card-metric-sub">
+              <div class="metric-icon-wrap icon-purple">📱</div>
+              <div class="metric-content">
+                <h3>Metode Pembayaran</h3>
+                <div id="rep-sales-methods-summary" class="methods-summary-pills">
+                  <span class="method-pill qris"><span class="dot"></span> QRIS: <strong id="rep-qris-omset">Rp 0</strong></span>
+                  <span class="method-pill cash"><span class="dot"></span> Tunai: <strong id="rep-cash-omset">Rp 0</strong></span>
+                </div>
+                <p class="metric-note">Distribusi omset per channel</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="table-responsive report-table-wrap">
+            <table class="data-table modern-report-table">
+              <thead>
+                <tr>
+                  <th style="width: 140px;">No. Dokumen</th>
+                  <th style="width: 150px;">Waktu Transaksi</th>
+                  <th style="width: 130px;">Kasir</th>
+                  <th>Detail Item Terjual</th>
+                  <th style="width: 110px; text-align: center;">Metode</th>
+                  <th style="width: 110px; text-align: center;">Status</th>
+                  <th style="width: 130px; text-align: right;">Total Nilai</th>
+                  <th style="width: 100px; text-align: center;">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="rep-sales-table-body">
+                <!-- Baris dimuat via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- TAB 2: LAPORAN MUTASI STOK -->
+        <div id="report-mutations-panel" class="report-panel card hidden">
+          <div class="report-toolbar-card">
+            <div class="report-toolbar-header flex-between">
+              <div>
+                <span class="report-panel-badge">Audit Mutasi</span>
+                <h3 class="report-panel-title">Log Mutasi Barang Masuk, Keluar & Opname</h3>
+                <p class="text-muted" style="font-size: 0.85rem; margin-top: 2px;">Catatan riwayat pergerakan stok dari transaksi masuk (GR), keluar (GI), dan penyesuaian fisik (OPN).</p>
+              </div>
+              <button id="btn-refresh-mutations" class="btn btn-outline btn-sm" type="button">
+                <span>🔄</span> Segarkan Log
+              </button>
+            </div>
+
+            <!-- Toolbar Filter Mutasi -->
+            <div class="report-sub-toolbar">
+              <div class="mutation-filter-chips" id="mutation-filter-chips">
+                <button type="button" class="mutation-chip active" data-mutation-type="all">Semua Mutasi</button>
+                <button type="button" class="mutation-chip chip-gr" data-mutation-type="GR">📥 Masuk (GR)</button>
+                <button type="button" class="mutation-chip chip-gi" data-mutation-type="GI">📤 Keluar (GI)</button>
+                <button type="button" class="mutation-chip chip-opn" data-mutation-type="OPN">📋 Opname (OPN)</button>
+              </div>
+              <div class="mutation-search-box">
+                <span class="search-icon">🔍</span>
+                <input type="text" id="mutations-search-input" placeholder="Cari No. Dokumen, Notes, atau Ref Transaksi..." autocomplete="off">
+                <button id="btn-clear-mutations-search" class="btn-clear hidden" type="button">✕</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="table-responsive report-table-wrap">
+            <table class="data-table modern-report-table">
+              <thead>
+                <tr>
+                  <th style="width: 150px;">No. Dokumen</th>
+                  <th style="width: 160px;">Tanggal Mutasi</th>
+                  <th style="width: 130px; text-align: center;">Tipe Mutasi</th>
+                  <th style="width: 140px; text-align: center;">Varian Barang</th>
+                  <th>Keterangan / Alasan Mutasi</th>
+                  <th style="width: 140px;">Ref Dokumen</th>
+                </tr>
+              </thead>
+              <tbody id="rep-mutations-table-body">
+                <!-- Baris dimuat via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- TAB 3: LAPORAN STOK AVAILABLE & VALUASI -->
+        <div id="report-available-stock-panel" class="report-panel card hidden">
+          <!-- Hero Valuation Banner -->
+          <div class="valuation-hero-card">
+            <div class="valuation-hero-content">
+              <div class="valuation-icon-badge">💎</div>
+              <div class="valuation-text-area">
+                <span class="valuation-tag">Kalkulasi Aset Berjalan Toko</span>
+                <h3 class="valuation-title">Total Nilai Valuasi Modal Aset Toko</h3>
+                <span id="rep-stock-total-valuation" class="valuation-number">Rp 0</span>
+                <p class="valuation-desc">Dihitung otomatis dari akumulasi kuantitas stok fisik tersedia dikalikan harga modal/kulakan standard setiap barang.</p>
+              </div>
+            </div>
+            <div class="valuation-hero-side">
+              <button id="btn-refresh-stock-valuation" class="btn btn-outline-white btn-sm" type="button">
+                <span>🔄</span> Segarkan Valuasi
+              </button>
+              <div class="valuation-stat-pill">
+                <span class="stat-label">Total Produk:</span>
+                <strong id="rep-stock-items-count">0 Produk</strong>
+              </div>
+            </div>
+          </div>
+
+          <!-- Toolbar Pencarian & Filter Cepat Stok -->
+          <div class="report-sub-toolbar stock-valuation-toolbar">
+            <div class="stock-search-wrap">
+              <span class="search-icon">🔍</span>
+              <input type="text" id="stock-valuation-search-input" placeholder="Cari nama produk atau scan barcode..." autocomplete="off">
+              <button id="btn-clear-stock-valuation-search" class="btn-clear hidden" type="button">✕</button>
+            </div>
+            <div class="stock-filters-row">
+              <select id="stock-valuation-filter-category" class="form-select-sm">
+                <option value="">Semua Kategori</option>
+              </select>
+              <div class="stock-status-chips">
+                <button type="button" class="stock-status-chip active" data-stock-filter="all">Semua</button>
+                <button type="button" class="stock-status-chip chip-ready" data-stock-filter="ready">Tersedia (>10)</button>
+                <button type="button" class="stock-status-chip chip-low" data-stock-filter="low">Menipis (1-10)</button>
+                <button type="button" class="stock-status-chip chip-empty" data-stock-filter="empty">Habis (0)</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="table-responsive report-table-wrap">
+            <table class="data-table modern-report-table">
+              <thead>
+                <tr>
+                  <th style="width: 130px;">Barcode</th>
+                  <th>Nama Barang</th>
+                  <th style="width: 120px;">Kategori</th>
+                  <th style="width: 90px; text-align: center;">Stok</th>
+                  <th style="width: 120px; text-align: right;">Harga Modal</th>
+                  <th style="width: 140px; text-align: right;">Total Nilai Stok</th>
+                  <th style="width: 120px; text-align: right;">Harga Eceran</th>
+                  <th style="width: 120px; text-align: right;">Harga Grosir</th>
+                  <th style="width: 90px; text-align: center;">Buku Stok</th>
+                </tr>
+              </thead>
+              <tbody id="rep-stock-table-body">
+                <!-- Baris dimuat via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- TAB 4: BUKU STOK BARANG (STOCK CARD) -->
+        <div id="report-stock-card-panel" class="report-panel card hidden">
+          <div class="report-toolbar-card">
+            <div class="report-toolbar-header">
+              <div>
+                <span class="report-panel-badge">Kartu Stok Digital</span>
+                <h3 class="report-panel-title">Buku Rincian Keluar Masuk Stok Barang</h3>
+                <p class="text-muted" style="font-size: 0.85rem; margin-top: 2px;">Pantau audit jejak digital aliran kuantitas stok per barang dari saldo awal, pergerakan, hingga saldo akhir.</p>
+              </div>
+            </div>
+
+            <!-- Selector Barang & Filter Arah -->
+            <div class="stock-card-selection-grid">
+              <div class="selection-input-col">
+                <label for="stock-card-item-select" class="filter-label">Pilih Barang untuk Dilihat Histori</label>
+                <div class="select-with-icon">
+                  <span class="select-icon">📦</span>
+                  <select id="stock-card-item-select" class="form-select-modern select-product-lg">
+                    <option value="">-- Pilih Barang / Ketik untuk Mencari --</option>
+                    <!-- Diisi via JS -->
+                  </select>
+                </div>
+              </div>
+              <div class="selection-filter-col">
+                <label class="filter-label">Filter Arah Mutasi Stok</label>
+                <div class="radio-segmented-group">
+                  <label class="radio-segmented-label">
+                    <input type="radio" name="stock-card-filter-type" value="all" checked>
+                    <span class="radio-segmented-btn">↔️ Semua Arah</span>
+                  </label>
+                  <label class="radio-segmented-label">
+                    <input type="radio" name="stock-card-filter-type" value="incoming">
+                    <span class="radio-segmented-btn btn-incoming">🟢 Masuk Saja</span>
+                  </label>
+                  <label class="radio-segmented-label">
+                    <input type="radio" name="stock-card-filter-type" value="outgoing">
+                    <span class="radio-segmented-btn btn-outgoing">🔴 Keluar Saja</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <!-- Dynamic Product Snapshot Card (Muncul saat barang dipilih) -->
+            <div id="stock-card-product-snapshot" class="stock-card-product-snapshot hidden">
+              <div class="snapshot-product-info">
+                <div class="snapshot-icon">📦</div>
+                <div>
+                  <h4 id="snap-item-name" class="snapshot-title">Nama Barang</h4>
+                  <div class="snapshot-meta-row">
+                    <span class="snapshot-badge-code" id="snap-item-code">BARCODE</span>
+                    <span class="snapshot-badge-cat" id="snap-item-category">Kategori</span>
+                    <span class="snapshot-badge-unit" id="snap-item-unit">Satuan</span>
+                  </div>
+                </div>
+              </div>
+              <div class="snapshot-metrics-row">
+                <div class="snapshot-metric-pill pill-current">
+                  <span class="metric-label">Stok Fisik Saat Ini:</span>
+                  <strong id="snap-current-stock" class="metric-value">0</strong>
+                </div>
+                <div class="snapshot-metric-pill pill-in">
+                  <span class="metric-label">Total Masuk (GR):</span>
+                  <strong id="snap-total-in" class="metric-value text-success">+0</strong>
+                </div>
+                <div class="snapshot-metric-pill pill-out">
+                  <span class="metric-label">Total Keluar (GI):</span>
+                  <strong id="snap-total-out" class="metric-value text-danger">-0</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="table-responsive report-table-wrap">
+            <table class="data-table modern-report-table">
+              <thead>
+                <tr>
+                  <th style="width: 150px;">Tanggal Mutasi</th>
+                  <th style="width: 140px;">No. Dokumen</th>
+                  <th style="width: 100px; text-align: center;">Tipe</th>
+                  <th style="width: 90px; text-align: center;">Stok Awal</th>
+                  <th style="width: 100px; text-align: center;">Perubahan</th>
+                  <th style="width: 90px; text-align: center;">Stok Akhir</th>
+                  <th>Keterangan / Notes Alasan</th>
+                  <th style="width: 130px;">Ref Dokumen</th>
+                </tr>
+              </thead>
+              <tbody id="stock-card-table-body">
+                <tr><td colspan="8" class="empty-state-cell">Pilih barang di atas untuk melihat rincian riwayat buku stok.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+      <!-- VIEW 5: KELOLA STAFF (Owner Only) -->
+      <section id="view-staff" class="app-view hidden">
+        <div class="card">
+          <div class="card-header flex-between">
+            <h2>Kelola Data Staff</h2>
+            <button id="btn-open-add-staff-modal" class="btn btn-primary">+ Tambah Staff Baru</button>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Username</th>
+                  <th>Nama Lengkap</th>
+                  <th>Role</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="staff-table-body">
+                <!-- Baris data staff dimuat via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 6: PROFIL SAYA (All Users) -->
+      <section id="view-profile" class="app-view hidden">
+        <div class="card" style="max-width: 500px; margin: 0 auto;">
+          <div class="card-header">
+            <h2>Pengaturan Profil</h2>
+          </div>
+          <form id="form-profile-settings" class="card-body">
+            <div class="form-group">
+              <label for="profile-username">Username</label>
+              <input type="text" id="profile-username" readonly style="background-color: var(--bg-body); cursor: not-allowed;">
+            </div>
+            <div class="form-group">
+              <label for="profile-name">Nama Lengkap</label>
+              <input type="text" id="profile-name" placeholder="Nama lengkap..." required>
+            </div>
+            <div class="form-group">
+              <label for="profile-password">Password Baru (Kosongkan jika tidak ingin diubah)</label>
+              <input type="password" id="profile-password" placeholder="Masukkan password baru...">
+            </div>
+            <div style="margin-top: 20px; display: flex; justify-content: flex-end;">
+              <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
+            </div>
+          </form>
+        </div>
+      </section>
+      <!-- VIEW 7: LAPORAN PENJUALAN KASIR (Staff Only) -->
+      <section id="view-staff-reports" class="app-view hidden">
+        <div class="report-page-header">
+          <div class="report-header-title-wrap">
+            <div class="report-header-icon-box">📊</div>
+            <div>
+              <div class="report-title-row">
+                <h2 class="report-main-title">Laporan Penjualan Saya</h2>
+                <span class="report-badge-role badge-role-staff">Staff Kasir</span>
+              </div>
+              <p class="report-main-subtitle">Rekapitulasi riwayat transaksi penjualan yang Anda proses pada sesi kasir.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="card report-panel">
+          <div class="report-toolbar-card">
+            <div class="report-toolbar-header flex-between">
+              <div class="staff-filter-row">
+                <label for="staff-report-date" class="filter-label">Filter Tanggal:</label>
+                <input type="date" id="staff-report-date" class="form-input-modern">
+              </div>
+              <button id="btn-refresh-staff-report" class="btn btn-outline btn-sm" type="button">
+                <span>🔄</span> Segarkan Data
+              </button>
+            </div>
+          </div>
+
+          <!-- Staff Mini Summary Cards -->
+          <div class="report-summary-cards staff-summary-cards">
+            <div class="summary-card card-metric-trx">
+              <div class="metric-icon-wrap icon-blue">🧾</div>
+              <div class="metric-content">
+                <h3>Transaksi Saya</h3>
+                <span id="staff-rep-trx-count" class="summary-val">0</span>
+                <p class="metric-note">Total transaksi selesai Anda</p>
+              </div>
+            </div>
+            <div class="summary-card card-metric-omset">
+              <div class="metric-icon-wrap icon-green">💰</div>
+              <div class="metric-content">
+                <h3>Total Omset Kasir Saya</h3>
+                <span id="staff-rep-omset-val" class="summary-val text-success">Rp 0</span>
+                <p class="metric-note">Akumulasi penjualan yang Anda layani</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="table-responsive report-table-wrap">
+            <table class="data-table modern-report-table">
+              <thead>
+                <tr>
+                  <th style="width: 140px;">No. Transaksi</th>
+                  <th style="width: 140px;">Waktu</th>
+                  <th>Item Terjual</th>
+                  <th style="width: 120px; text-align: center;">Metode</th>
+                  <th style="width: 130px; text-align: center;">Status</th>
+                  <th style="width: 140px; text-align: right;">Total Nilai</th>
+                  <th style="width: 110px; text-align: center;">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="staff-report-table-body">
+                <!-- Baris dimuat via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 8: PERSETUJUAN PEMBATALAN (Owner Only) -->
+      <section id="view-approvals" class="app-view hidden">
+        <div class="card" style="margin-bottom: 30px;">
+          <div class="card-header">
+            <h2>Permintaan Persetujuan Pembatalan</h2>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>No. Transaksi</th>
+                  <th>Kasir Pengaju</th>
+                  <th>Tanggal Transaksi</th>
+                  <th>Total Belanja</th>
+                  <th>Keterangan</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="owner-approvals-table-body">
+                <!-- Baris dimuat via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Histori Approval Pembatalan</h2>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>No. Transaksi</th>
+                  <th>Kasir Pengaju</th>
+                  <th>Tanggal Transaksi</th>
+                  <th>Total Belanja</th>
+                  <th>Aksi Owner</th>
+                  <th>Status Approval</th>
+                  <th>Tanggal Approval/Tolak</th>
+                </tr>
+              </thead>
+              <tbody id="owner-approvals-history-table-body">
+                <!-- Baris dimuat via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+      <!-- ============================================================ -->
+      <!-- VIEW: MASTER DATA KATEGORI (Owner Only - Friendly Modern UI) -->
+      <!-- ============================================================ -->
+      <section id="view-master-kategori" class="app-view hidden">
+        <div class="master-layout-page">
+          <!-- 1. Header Banner -->
+          <div class="master-page-header">
+            <div class="master-page-title-area">
+              <div class="master-page-icon-wrap">🏷️</div>
+              <div>
+                <div class="master-title-row">
+                  <h2 class="master-page-title">Master Kategori</h2>
+                  <span class="master-version-tag">Manajemen Produk</span>
+                </div>
+                <p class="master-page-subtitle">Kelola pengelompokan produk toko agar katalog dan pencarian kasir lebih terstruktur</p>
+              </div>
+            </div>
+            <div class="master-header-actions">
+              <button id="btn-open-modal-kategori" class="btn-master-add" type="button">
+                <span class="btn-add-icon">＋</span> Tambah Kategori
+              </button>
+            </div>
+          </div>
+
+          <!-- 2. KPI Summary Stat Cards -->
+          <div class="master-stats-grid">
+            <div class="master-stat-card">
+              <div class="stat-icon-bubble bg-indigo">🏷️</div>
+              <div class="stat-content">
+                <span class="stat-label">Total Kategori</span>
+                <strong class="stat-number" id="kategori-stat-count-total">0</strong>
+                <span class="stat-sub">Terdaftar di toko</span>
+              </div>
+            </div>
+            <div class="master-stat-card">
+              <div class="stat-icon-bubble bg-emerald">📦</div>
+              <div class="stat-content">
+                <span class="stat-label">Kategori Aktif</span>
+                <strong class="stat-number" id="kategori-stat-count-active">0</strong>
+                <span class="stat-sub">Memiliki produk di rak</span>
+              </div>
+            </div>
+            <div class="master-stat-card">
+              <div class="stat-icon-bubble bg-amber">📭</div>
+              <div class="stat-content">
+                <span class="stat-label">Kategori Kosong</span>
+                <strong class="stat-number" id="kategori-stat-count-empty">0</strong>
+                <span class="stat-sub">Belum ada barang</span>
+              </div>
+            </div>
+            <div class="master-stat-card">
+              <div class="stat-icon-bubble bg-purple">📊</div>
+              <div class="stat-content">
+                <span class="stat-label">Total Barang Terkait</span>
+                <strong class="stat-number" id="kategori-stat-count-items">0</strong>
+                <span class="stat-sub">Produk telah dikelompokkan</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. Toolbar: Search, Filter Chips, Sort & View Mode Switcher -->
+          <div class="master-toolbar-card">
+            <div class="master-toolbar-left">
+              <div class="master-search-wrap">
+                <span class="master-search-icon">🔍</span>
+                <input type="text" id="kategori-search-inline" class="master-search-input" placeholder="Cari nama kategori atau deskripsi...">
+                <button type="button" id="btn-clear-kategori-search" class="btn-clear-search-mini hidden" title="Hapus pencarian">✕</button>
+              </div>
+
+              <div class="master-filter-chips" id="kategori-filter-chips">
+                <button type="button" class="kategori-chip active" data-filter="all">Semua (<span id="chip-cat-all">0</span>)</button>
+                <button type="button" class="kategori-chip" data-filter="has-items">Ada Produk (<span id="chip-cat-has">0</span>)</button>
+                <button type="button" class="kategori-chip" data-filter="empty">Kosong (<span id="chip-cat-empty">0</span>)</button>
+              </div>
+            </div>
+
+            <div class="master-toolbar-right">
+              <div class="master-sort-wrap">
+                <label for="kategori-sort-select" class="sort-label">Urutkan:</label>
+                <select id="kategori-sort-select" class="master-select-compact">
+                  <option value="name-asc">Nama (A - Z)</option>
+                  <option value="name-desc">Nama (Z - A)</option>
+                  <option value="items-desc">Produk Terbanyak</option>
+                  <option value="items-asc">Produk Paling Sedikit</option>
+                  <option value="newest">Paling Baru</option>
+                </select>
+              </div>
+
+              <div class="master-view-toggle">
+                <button type="button" id="btn-cat-view-cards" class="view-toggle-btn active" title="Tampilan Kartu">
+                  <span>🗂️</span> Kartu
+                </button>
+                <button type="button" id="btn-cat-view-table" class="view-toggle-btn" title="Tampilan Tabel">
+                  <span>📋</span> Tabel
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4. Content Area: Cards Grid & Table View -->
+          <!-- A. Grid Cards View (Default Active) -->
+          <div id="kategori-cards-container" class="master-cards-grid">
+            <!-- Dimuat dinamis via renderKategoriUI() -->
+          </div>
+
+          <!-- B. Table View (Toggled - Scrollable with Sticky Header) -->
+          <div id="kategori-table-container" class="master-table-card hidden">
+            <div class="table-responsive master-table-scroll-container custom-scrollbar">
+              <table class="master-data-table">
+                <thead>
+                  <tr>
+                    <th class="col-no">No</th>
+                    <th>Kategori</th>
+                    <th>Deskripsi</th>
+                    <th>Jumlah Produk</th>
+                    <th class="col-by">Dibuat Oleh</th>
+                    <th>Terakhir Diubah</th>
+                    <th class="col-aksi">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="kategori-table-body">
+                  <tr><td colspan="7" class="master-empty-row">Memuat data...</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="master-table-footer">
+              <span id="kategori-table-footer-info" class="master-table-footer-text">Menampilkan 0 kategori</span>
+              <span class="master-table-footer-tip">💡 Gulir tabel ke bawah / samping untuk melihat seluruh data</span>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- ============================================================ -->
+      <!-- VIEW: MASTER DATA SATUAN (Owner Only) -->
+      <!-- ============================================================ -->
+      <section id="view-master-satuan" class="app-view hidden">
+        <div class="master-layout-page">
+          <div class="master-page-header">
+            <div class="master-page-title-area">
+              <div class="master-page-icon-wrap">📐</div>
+              <div>
+                <h2 class="master-page-title">Master Satuan</h2>
+                <p class="master-page-subtitle">Kelola satuan ukuran produk (PCS, KG, LTR, BOX, dll)</p>
+              </div>
+            </div>
+            <button id="btn-open-modal-satuan" class="btn-master-add">+ Tambah Satuan</button>
+          </div>
+          <div class="master-table-card">
+            <div class="master-table-toolbar">
+              <div class="master-search-wrap">
+                <span class="master-search-icon">🔍</span>
+                <input type="text" id="satuan-search-inline" class="master-search-input" placeholder="Cari nama satuan...">
+              </div>
+              <span class="master-total-badge" id="satuan-stat-total">0 satuan</span>
+            </div>
+            <div class="table-responsive">
+              <table class="master-data-table">
+                <thead>
+                  <tr>
+                    <th class="col-no">No</th>
+                    <th>Nama Satuan</th>
+                    <th class="col-kode">Kode</th>
+                    <th class="col-by">Dibuat Oleh</th>
+                    <th>Terakhir Diubah</th>
+                    <th class="col-aksi">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="satuan-table-body">
+                  <tr><td colspan="5" class="master-empty-row">Memuat data...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================ -->
+      <!-- VIEW: MASTER DATA PRODUK (Owner Only) -->
+      <!-- ============================================================ -->
+      <section id="view-master-produk" class="app-view hidden">
+        <!-- SUB-PANEL 1: DAFTAR PRODUK (LIST VIEW) -->
+        <div id="master-produk-list-panel" class="master-layout-page">
+          <!-- Page Header -->
+          <div class="master-page-header">
+            <div class="master-page-title-area">
+              <div class="master-page-icon-wrap">📦</div>
+              <div>
+                <h2 class="master-page-title">Master Data Produk & Stok</h2>
+                <p class="master-page-subtitle">Kelola katalog barang dan atur penetapan harga jual</p>
+              </div>
+            </div>
+            <div class="master-header-actions">
+              <button id="btn-open-add-produk" class="btn btn-primary btn-master-action" title="Tambah Produk Baru">
+                ➕ Tambah Produk
+              </button>
+              <button id="btn-open-batch-add-produk" class="btn btn-outline btn-master-action" title="Input Banyak Barang Sekaligus">
+                📥 Tambah Banyak (Batch)
+              </button>
+              <button id="btn-scan-add-produk" class="btn btn-outline btn-master-action" title="Scan Barcode Masuk ke Penyesuaian Stok">
+                📷 Scan Tambah Stok
+              </button>
+            </div>
+          </div>
+
+          <!-- KPI STAT CARDS -->
+          <div class="produk-kpi-grid">
+            <div class="kpi-card-enhanced kpi-card-blue">
+              <div class="kpi-icon-circle">📦</div>
+              <div class="kpi-content">
+                <span class="kpi-label">Total Produk (SKU)</span>
+                <span class="kpi-value" id="kpi-produk-total-sku">0 SKU</span>
+                <span class="kpi-subtext">Varian barang aktif terdaftar</span>
+              </div>
+            </div>
+
+            <div class="kpi-card-enhanced kpi-card-teal">
+              <div class="kpi-icon-circle">🟢</div>
+              <div class="kpi-content">
+                <span class="kpi-label">Stok Aman / Tersedia</span>
+                <span class="kpi-value" id="kpi-produk-ready">0 Produk</span>
+                <span class="kpi-subtext">Kuantitas di atas batas aman (>10)</span>
+              </div>
+            </div>
+
+            <div class="kpi-card-enhanced kpi-card-amber">
+              <div class="kpi-icon-circle">⚠️</div>
+              <div class="kpi-content">
+                <span class="kpi-label">Perlu Re-Order Stok</span>
+                <span class="kpi-value" id="kpi-produk-restock">0 Produk</span>
+                <span class="kpi-subtext">Kondisi stok menipis atau habis</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- UNIFIED SEARCH & FILTER TOOLBAR -->
+          <div class="produk-toolbar-card">
+            <!-- Row 1: Search & Stock Status Chips -->
+            <div class="produk-toolbar-row-top">
+              <div class="produk-search-box">
+                <span class="search-icon-prefix">🔍</span>
+                <input type="text" id="produk-search" placeholder="Cari nama barang, scan barcode SKU, atau nama kategori..." autocomplete="off">
+                <button id="btn-clear-produk-search" class="btn-clear-search" title="Hapus Pencarian">✕</button>
+              </div>
+
+              <div class="produk-chips-group" id="produk-filter-chips">
+                <button class="filter-chip active" data-filter="all">Semua <span class="chip-count" id="produk-chip-count-all">0</span></button>
+                <button class="filter-chip" data-filter="ready">🟢 Tersedia <span class="chip-count" id="produk-chip-count-ready">0</span></button>
+                <button class="filter-chip" data-filter="low">🟡 Menipis <span class="chip-count" id="produk-chip-count-low">0</span></button>
+                <button class="filter-chip" data-filter="empty">🔴 Habis <span class="chip-count" id="produk-chip-count-empty">0</span></button>
+              </div>
+            </div>
+
+            <!-- Row 2: Select Filters & Sorting -->
+            <div class="produk-toolbar-row-bottom">
+              <div class="filter-field-item">
+                <span class="filter-field-label">Kategori:</span>
+                <select id="produk-filter-category" class="select-modern-sm">
+                  <option value="">Semua Kategori</option>
+                </select>
+              </div>
+
+              <div class="filter-field-item">
+                <span class="filter-field-label">Satuan:</span>
+                <select id="produk-filter-unit" class="select-modern-sm">
+                  <option value="">Semua Satuan</option>
+                </select>
+              </div>
+
+              <div class="filter-field-item">
+                <span class="filter-field-label">Urutkan:</span>
+                <select id="produk-sort-select" class="select-modern-sm">
+                  <option value="name_asc">Nama (A - Z)</option>
+                  <option value="name_desc">Nama (Z - A)</option>
+                  <option value="stock_desc">Stok Terbanyak</option>
+                  <option value="stock_asc">Stok Tersedikit</option>
+                  <option value="price_asc">Harga Jual Termurah</option>
+                  <option value="price_desc">Harga Jual Termahal</option>
+                </select>
+              </div>
+
+              <button id="btn-reset-produk-filters" class="btn-reset-filters" title="Reset Semua Filter">
+                🔄 Reset
+              </button>
+            </div>
+          </div>
+
+          <!-- Meta Info Strip -->
+          <div class="produk-meta-strip">
+            <div class="meta-strip-left">
+              <span id="produk-items-count-info" class="meta-strip-text">Menampilkan 0 produk</span>
+            </div>
+            <div class="meta-strip-right">
+              <span class="meta-strip-hint">💡 Klik tombol ✏️ untuk mengubah data & harga jual, atau 🗑️ untuk menghapus produk.</span>
+            </div>
+          </div>
+
+          <!-- Table Container -->
+          <div class="produk-table-wrapper custom-scrollbar">
+            <table class="data-table produk-data-table">
+              <thead>
+                <tr>
+                  <th style="width:44px; text-align:center;">#</th>
+                  <th style="width:160px;">Barcode / SKU</th>
+                  <th>Nama Produk & Kategori</th>
+                  <th style="text-align:center; width:90px;">Satuan</th>
+                  <th style="text-align:right; width:130px;">Harga Modal</th>
+                  <th style="text-align:right; width:140px;">Harga Eceran</th>
+                  <th style="text-align:right; width:135px;">Harga Grosir</th>
+                  <th style="text-align:center; width:120px;">Stok Fisik</th>
+                  <th style="text-align:center; width:100px;">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="produk-table-body">
+                <tr><td colspan="9" style="text-align:center;padding:36px;color:var(--text-muted);">Memuat data produk...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- SUB-PANEL 2: FORM TAMBAH BANYAK BARANG (BATCH INPUT & TABEL ANTRIAN) -->
+        <div id="master-produk-batch-add-panel" class="master-layout-page" style="display:none;">
+          <div class="master-page-header">
+            <div class="master-page-title-area">
+              <div class="master-page-icon-wrap">📥</div>
+              <div>
+                <h2 class="master-page-title">Tambah Banyak Barang (Batch Input)</h2>
+                <p class="master-page-subtitle">Ketik atau scan barang ke form, masukkan ke antrian, lalu simpan semua sekaligus</p>
+              </div>
+            </div>
+            <button id="btn-back-to-produk-list" class="btn btn-outline btn-master-action">
+              ← Kembali ke Daftar Produk
+            </button>
+          </div>
+
+          <!-- Form Input Cepat Barang -->
+          <div class="batch-form-card">
+            <div class="form-section-header">
+              <span class="section-badge">1</span>
+              <span class="section-title">Formulir Input Cepat Barang</span>
+            </div>
+
+            <form id="form-batch-item-input">
+              <div class="modal-two-col">
+                <div class="form-group">
+                  <label for="batch-code">Kode Barcode / SKU <span class="required">*</span></label>
+                  <input type="text" id="batch-code" placeholder="Scan barcode atau ketik SKU..." required autocomplete="off">
+                </div>
+                <div class="form-group">
+                  <label for="batch-name">Nama Barang / Produk <span class="required">*</span></label>
+                  <input type="text" id="batch-name" placeholder="Contoh: Indomie Goreng Spesial" required autocomplete="off">
+                </div>
+              </div>
+
+              <div class="modal-two-col">
+                <div class="form-group">
+                  <label for="batch-category-id">Kategori</label>
+                  <select id="batch-category-id">
+                    <option value="">-- Pilih Kategori --</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="batch-unit-id">Satuan</label>
+                  <select id="batch-unit-id">
+                    <option value="">-- Pilih Satuan --</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="modal-two-col">
+                <div class="form-group">
+                  <label for="batch-price-cost">Harga Beli / Modal Rp</label>
+                  <input type="number" id="batch-price-cost" placeholder="0" min="0" value="0">
+                </div>
+                <div class="form-group">
+                  <label for="batch-price-retail">Harga Jual (Eceran) Rp <span class="required">*</span></label>
+                  <input type="number" id="batch-price-retail" placeholder="0" min="0" required>
+                </div>
+              </div>
+
+              <div class="modal-two-col">
+                <div class="form-group">
+                  <label for="batch-price-wholesale">Harga Grosir Rp (Opsional)</label>
+                  <input type="number" id="batch-price-wholesale" placeholder="0" min="0" value="0">
+                </div>
+                <div class="form-group">
+                  <label for="batch-wholesale-min">Min. Beli Grosir</label>
+                  <input type="number" id="batch-wholesale-min" placeholder="12" min="1" value="12">
+                </div>
+              </div>
+
+              <div class="modal-two-col">
+                <div class="form-group">
+                  <label for="batch-stock">Stok Awal</label>
+                  <input type="number" id="batch-stock" placeholder="0" min="0" value="0">
+                </div>
+                <div class="form-group" style="display:flex; align-items:flex-end; gap:10px;">
+                  <button type="submit" id="btn-add-batch-item" class="btn btn-primary" style="flex:1; height:42px; font-weight:600;">
+                    ➕ Tambah ke Antrian
+                  </button>
+                  <button type="button" id="btn-reset-batch-form" class="btn btn-outline" style="height:42px;">
+                    Reset
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+
+          <!-- Tabel Antrian Barang Sementara -->
+          <div class="batch-queue-card">
+            <div class="batch-queue-header">
+              <div>
+                <div class="form-section-header" style="margin-bottom:4px;">
+                  <span class="section-badge">2</span>
+                  <span class="section-title">Daftar Antrian Barang Siap Disimpan</span>
+                </div>
+                <span id="batch-queue-count-badge" class="unit-badge" style="font-weight:600;">0 Barang di Antrian</span>
+              </div>
+              <div style="display:flex; gap:10px; align-items:center;">
+                <button type="button" id="btn-clear-batch-queue" class="btn btn-outline-danger btn-sm" style="display:none;">
+                  🗑️ Kosongkan Antrian
+                </button>
+                <button type="button" id="btn-save-batch-queue" class="btn btn-success" disabled style="font-weight:600;">
+                  💾 Simpan Semua Barang ke Database (<span id="btn-save-batch-count">0</span>)
+                </button>
+              </div>
+            </div>
+
+            <div class="table-responsive custom-scrollbar" style="max-height:380px; overflow-y:auto; border:1px solid var(--border); border-radius:var(--radius-sm); margin-top:12px;">
+              <table class="data-table" style="font-size:0.875rem;">
+                <thead>
+                  <tr>
+                    <th style="width:36px; text-align:center;">#</th>
+                    <th style="width:130px;">Barcode</th>
+                    <th>Nama Barang</th>
+                    <th>Kategori</th>
+                    <th style="text-align:center;">Satuan</th>
+                    <th style="text-align:right;">Harga Modal</th>
+                    <th style="text-align:right;">Harga Jual</th>
+                    <th style="text-align:center;">Stok Awal</th>
+                    <th style="width:60px; text-align:center;">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="batch-queue-table-body">
+                  <tr><td colspan="9" style="text-align:center; padding:32px; color:var(--text-muted);">Belum ada barang di antrian. Isi form di atas dan klik "+ Tambah ke Antrian".</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================ -->
+      <!-- VIEW: MASTER QRIS TOKO (Owner Only) -->
+      <!-- ============================================================ -->
+      <section id="view-master-qris" class="app-view hidden">
+        <div class="master-layout-page">
+          <!-- Page Header -->
+          <div class="master-page-header">
+            <div class="master-page-title-area">
+              <div class="master-page-icon-wrap">📱</div>
+              <div>
+                <h2 class="master-page-title">Master QRIS Toko</h2>
+                <p class="master-page-subtitle">Kelola satu kode QRIS resmi toko yang digunakan saat transaksi kasir</p>
+              </div>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span id="qris-active-status-badge" class="badge-stock badge-stock-ready">🟢 QRIS Aktif di Kasir</span>
+            </div>
+          </div>
+
+          <!-- Master QRIS Layout Grid -->
+          <div class="qris-master-grid">
+            <!-- Left Panel: Pengaturan & Upload QRIS -->
+            <div class="qris-card-setting">
+              <div class="card-header-styled">
+                <span class="card-header-icon">⚙️</span>
+                <div>
+                  <h3 class="card-header-title">Pengaturan QRIS Resmi Toko</h3>
+                  <p class="card-header-desc">Satu QRIS toko ini akan langsung ditampilkan saat kasir memilih pembayaran QRIS</p>
+                </div>
+              </div>
+
+              <form id="form-master-qris" style="margin-top:16px;">
+                <div class="form-group">
+                  <label for="input-qris-merchant-name">Nama Merchant / Toko <span class="required">*</span></label>
+                  <input type="text" id="input-qris-merchant-name" placeholder="Contoh: TOKO INAYAH" required autocomplete="off">
+                </div>
+
+                <div class="modal-two-col">
+                  <div class="form-group">
+                    <label for="input-qris-nmid">NMID (National Merchant ID) <span class="required">*</span></label>
+                    <input type="text" id="input-qris-nmid" placeholder="Contoh: ID1020025739371" required autocomplete="off">
+                  </div>
+                  <div class="form-group">
+                    <label for="input-qris-bank-name">Provider / Jaringan QRIS</label>
+                    <input type="text" id="input-qris-bank-name" placeholder="Contoh: GPN | BERSAMA" value="GPN | BERSAMA" autocomplete="off">
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label for="input-qris-account-name">Nama Pemilik Akun / Rekening (Opsional)</label>
+                  <input type="text" id="input-qris-account-name" placeholder="Nama atas nama rekening/e-wallet..." autocomplete="off">
+                </div>
+
+                <!-- Upload Gambar QRIS -->
+                <div class="form-group">
+                  <label>Foto / Gambar Barcode QRIS Toko <span class="required">*</span></label>
+                  <div class="qris-upload-dropzone" id="qris-dropzone">
+                    <input type="file" id="input-qris-file" accept="image/*" style="display:none;">
+                    <div style="font-size:2rem; margin-bottom:6px;">🖼️</div>
+                    <div style="font-weight:600; color:var(--text-main); font-size:0.92rem;">Unggah Gambar / Barcode QRIS Toko</div>
+                    <p style="font-size:0.78rem; color:var(--text-muted); margin:4px 0 12px 0;">Format PNG, JPG, atau WebP (gambar QRIS resmi toko)</p>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('input-qris-file').click()">
+                      📁 Pilih Berkas Gambar
+                    </button>
+                  </div>
+                </div>
+
+                <div class="form-group" style="margin-top:16px;">
+                  <label class="custom-checkbox-label" style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+                    <input type="checkbox" id="input-qris-is-active" checked style="width:18px; height:18px;">
+                    <span style="font-weight:600; font-size:0.88rem;">Aktifkan Pembayaran QRIS di Kasir</span>
+                  </label>
+                  <p style="font-size:0.75rem; color:var(--text-muted); margin:4px 0 0 26px;">Jika dinonaktifkan, kasir tidak dapat memilih metode QRIS saat transaksi.</p>
+                </div>
+
+                <div style="display:flex; gap:10px; margin-top:24px; padding-top:16px; border-top:1px solid var(--border);">
+                  <button type="submit" id="btn-save-master-qris" class="btn btn-primary" style="flex:1; height:44px; font-weight:700; font-size:0.92rem;">
+                    💾 Simpan Pengaturan QRIS
+                  </button>
+                  <button type="button" id="btn-reset-master-qris-img" class="btn btn-outline" style="height:44px;" title="Kembalikan ke Gambar Bawaan">
+                    Reset
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <!-- Right Panel: Live Customer Preview -->
+            <div class="qris-card-preview">
+              <div class="card-header-styled">
+                <span class="card-header-icon">👁️</span>
+                <div>
+                  <h3 class="card-header-title">Pratinjau Layar Kasir</h3>
+                  <p class="card-header-desc">Simulasi tampilan QRIS yang akan dilihat kasir dan pelanggan saat membayar</p>
+                </div>
+              </div>
+
+              <div class="qris-phone-mockup custom-scrollbar">
+                <div class="qris-mockup-header">
+                  <span class="mockup-brand">📱 Pembayaran QRIS</span>
+                  <span class="mockup-doc">No Transaksi: <strong id="preview-mockup-doc">TK-TRX-2610260001</strong></span>
+                </div>
+
+                <!-- White QRIS Card Mockup -->
+                <div class="qris-card-box">
+                  <div class="qris-box-top">
+                    <strong class="qris-logo-text">QRIS</strong>
+                    <span class="qris-network-text" id="preview-mockup-network">GPN | BERSAMA</span>
+                  </div>
+                  
+                  <div class="qris-merchant-title" id="preview-mockup-merchant">TOKO INAYAH</div>
+
+                  <div class="qris-image-container">
+                    <img id="preview-mockup-img" src="/qris-master.png" alt="QRIS Code" onerror="this.onerror=null; this.src='/qris-master.png';">
+                  </div>
+
+                  <div class="qris-box-bottom" id="preview-mockup-nmid">
+                    NMID: ID1020025739371
+                  </div>
+                </div>
+
+                <button type="button" class="btn btn-success btn-block" style="font-weight:700; border-radius:8px; height:42px; margin-top:14px; pointer-events:none;">
+                  ✅ Konfirmasi Lunas
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- MODAL EDIT HARGA BARANG (Owner Only) -->
+  <div id="modal-edit-price" class="modal-overlay hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modal-edit-title">Ubah Barang</h3>
+        <button class="modal-close" id="btn-close-edit-modal">✕</button>
+      </div>
+      <form id="form-edit-price" class="modal-body">
+        <input type="hidden" id="edit-item-id">
+        <div class="modal-two-col">
+          <div class="form-group">
+            <label for="edit-item-name">Nama Barang <span class="required">*</span></label>
+            <input type="text" id="edit-item-name" required>
+          </div>
+          <div class="form-group">
+            <label for="edit-item-code-readonly">Barcode</label>
+            <input type="text" id="edit-item-code-readonly" readonly style="background:var(--bg-body);cursor:not-allowed;opacity:0.7;">
+          </div>
+        </div>
+        <div class="modal-two-col">
+          <div class="form-group">
+            <label for="edit-item-category">Kategori</label>
+            <select id="edit-item-category">
+              <option value="">-- Pilih Kategori --</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="edit-item-unit">Satuan</label>
+            <select id="edit-item-unit">
+              <option value="">-- Pilih Satuan --</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-two-col">
+          <div class="form-group">
+            <label for="edit-price-cost">Harga Modal Rp</label>
+            <input type="number" id="edit-price-cost" min="0">
+          </div>
+          <div class="form-group">
+            <label for="edit-price-retail">Harga Jual (Eceran) Rp <span class="required">*</span></label>
+            <input type="number" id="edit-price-retail" min="0" required>
+          </div>
+        </div>
+        <div class="modal-two-col">
+          <div class="form-group">
+            <label for="edit-price-wholesale">Harga Grosir Rp</label>
+            <input type="number" id="edit-price-wholesale" min="0">
+          </div>
+          <div class="form-group" style="display:flex;align-items:flex-end;">
+            <!-- spacer -->
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="edit-item-image">Foto Barang</label>
+          <input type="file" id="edit-item-image" accept="image/*">
+          <div id="edit-image-preview-container" class="image-upload-preview-wrapper">
+            <!-- image preview container -->
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" id="btn-cancel-edit">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL TAMBAH BARANG BARU (Owner Only) -->
+  <div id="modal-add-item" class="modal-overlay hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Tambah Barang Baru</h3>
+        <button class="modal-close" id="btn-close-add-modal">✕</button>
+      </div>
+      <form id="form-add-item" class="modal-body">
+        <div class="modal-two-col">
+          <div class="form-group">
+            <label for="add-item-code">Barcode / SKU <span class="required">*</span></label>
+            <input type="text" id="add-item-code" placeholder="Scan/ketik barcode..." required>
+          </div>
+          <div class="form-group">
+            <label for="add-item-name">Nama Barang <span class="required">*</span></label>
+            <input type="text" id="add-item-name" placeholder="Nama barang..." required>
+          </div>
+        </div>
+        <div class="modal-two-col">
+          <div class="form-group">
+            <label for="add-item-category">Kategori</label>
+            <select id="add-item-category">
+              <option value="">-- Pilih Kategori --</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="add-item-unit">Satuan</label>
+            <select id="add-item-unit">
+              <option value="">-- Pilih Satuan --</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-two-col">
+          <div class="form-group">
+            <label for="add-item-price-cost">Harga Modal Rp</label>
+            <input type="number" id="add-item-price-cost" placeholder="0" min="0">
+          </div>
+          <div class="form-group">
+            <label for="add-item-price-retail">Harga Jual (Eceran) Rp <span class="required">*</span></label>
+            <input type="number" id="add-item-price-retail" placeholder="0" min="0" required>
+          </div>
+        </div>
+        <div class="modal-two-col">
+          <div class="form-group">
+            <label for="add-item-price-wholesale">Harga Grosir Rp</label>
+            <input type="number" id="add-item-price-wholesale" placeholder="0" min="0">
+          </div>
+          <div class="form-group">
+            <label for="add-item-wholesale-min-qty">Min. Beli Grosir</label>
+            <input type="number" id="add-item-wholesale-min-qty" placeholder="12" min="1" value="12">
+          </div>
+        </div>
+        <div class="modal-two-col">
+          <div class="form-group">
+            <label for="add-item-stock">Stok Awal</label>
+            <input type="number" id="add-item-stock" placeholder="0" min="0">
+          </div>
+          <div class="form-group">
+            <label for="add-item-notes">Keterangan Stok Awal</label>
+            <input type="text" id="add-item-notes" placeholder="Catatan stok awal..." value="Stok awal barang baru">
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="add-item-image">Foto Barang</label>
+          <input type="file" id="add-item-image" accept="image/*">
+          <div id="add-image-preview-container" class="image-upload-preview-wrapper">
+            <!-- image preview container -->
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" id="btn-cancel-add">Batal</button>
+          <button type="submit" class="btn btn-primary">Tambah Barang</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL TAMBAH STAFF BARU (Owner Only) -->
+  <div id="modal-add-staff" class="modal-overlay hidden">
+    <div class="modal" style="max-width: 400px;">
+      <div class="modal-header">
+        <h3>Tambah Staff Baru</h3>
+        <button class="modal-close" id="btn-close-add-staff-modal">✕</button>
+      </div>
+      <form id="form-add-staff" class="modal-body">
+        <div class="form-group">
+          <label for="add-staff-username">Username</label>
+          <input type="text" id="add-staff-username" placeholder="Username staff..." required>
+        </div>
+        <div class="form-group">
+          <label for="add-staff-name">Nama Lengkap</label>
+          <input type="text" id="add-staff-name" placeholder="Nama lengkap..." required>
+        </div>
+        <div class="form-group">
+          <label for="add-staff-password">Password</label>
+          <input type="password" id="add-staff-password" placeholder="Password staff..." required>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" id="btn-cancel-add-staff">Batal</button>
+          <button type="submit" class="btn btn-primary">Tambah Staff</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL DETAIL MUTASI STOK (Owner Only) -->
+  <div id="modal-mutation-detail" class="modal-overlay hidden">
+    <div class="modal modal-enhanced" style="max-width: 640px;">
+      <div class="modal-header">
+        <div class="modal-header-with-icon">
+          <div class="modal-icon-badge">🔄</div>
+          <div>
+            <h3 id="mutation-detail-title">Detail Dokumen Mutasi Stok</h3>
+            <p class="modal-subtitle">Rincian pergerakan fisik barang pada dokumen ini</p>
+          </div>
+        </div>
+        <button class="modal-close" id="btn-close-mutation-modal" type="button">✕</button>
+      </div>
+      <div class="modal-body" style="padding: 20px;">
+        <!-- Meta Summary Box -->
+        <div class="modal-mutation-meta-cards">
+          <div class="meta-mini-card">
+            <span class="meta-mini-label">No. Dokumen</span>
+            <strong id="det-mut-doc" class="meta-mini-val">-</strong>
+          </div>
+          <div class="meta-mini-card">
+            <span class="meta-mini-label">Tipe Mutasi</span>
+            <span id="det-mut-type" class="badge-mutation GR">-</span>
+          </div>
+          <div class="meta-mini-card">
+            <span class="meta-mini-label">Waktu Eksekusi</span>
+            <strong id="det-mut-date" class="meta-mini-val">-</strong>
+          </div>
+        </div>
+        
+        <div class="mutation-notes-box">
+          <div class="notes-row">
+            <span class="notes-label">Keterangan / Alasan:</span>
+            <span id="det-mut-desc" class="notes-val">-</span>
+          </div>
+          <div class="notes-row" id="det-mut-ref-row">
+            <span class="notes-label">Referensi Transaksi:</span>
+            <span id="det-mut-ref" class="notes-ref-pill">-</span>
+          </div>
+        </div>
+        
+        <div class="table-responsive" style="margin-top: 15px; max-height: 280px; overflow-y: auto;">
+          <table class="data-table modern-report-table">
+            <thead>
+              <tr>
+                <th style="width: 120px;">Barcode</th>
+                <th>Nama Barang</th>
+                <th style="width: 80px; text-align: center;">Awal</th>
+                <th style="width: 90px; text-align: center;">Perubahan</th>
+                <th style="width: 80px; text-align: center;">Akhir</th>
+              </tr>
+            </thead>
+            <tbody id="mutation-detail-items-body">
+              <!-- detail items dimuat via JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer" style="padding: 12px 20px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end;">
+        <button type="button" class="btn btn-outline" id="btn-close-mutation-modal-footer">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL QUICK HISTORY DATA BARANG (Dari Master Produk / Katalog) -->
+  <div id="modal-item-history" class="modal-overlay hidden">
+    <div class="modal modal-enhanced" style="max-width: 760px;">
+      <div class="modal-header">
+        <div class="modal-header-with-icon">
+          <div class="modal-icon-badge">📜</div>
+          <div>
+            <h3 id="quick-history-item-name">Riwayat Pergerakan Barang</h3>
+            <p class="modal-subtitle" id="quick-history-subtitle">Histori keluar masuk & penyesuaian stok produk</p>
+          </div>
+        </div>
+        <button class="modal-close" id="btn-close-item-history-modal" type="button">✕</button>
+      </div>
+      <div class="modal-body" style="padding: 20px;">
+        <!-- Snapshot Header Bar -->
+        <div class="stock-card-product-snapshot" style="margin-bottom: 16px;">
+          <div class="snapshot-product-info">
+            <div class="snapshot-icon">📦</div>
+            <div>
+              <h4 id="qh-item-name" class="snapshot-title">-</h4>
+              <div class="snapshot-meta-row">
+                <span class="snapshot-badge-code" id="qh-item-code">-</span>
+                <span class="snapshot-badge-cat" id="qh-item-category">-</span>
+                <span class="snapshot-badge-unit" id="qh-item-unit">-</span>
+              </div>
+            </div>
+          </div>
+          <div class="snapshot-metrics-row">
+            <div class="snapshot-metric-pill pill-current">
+              <span class="metric-label">Stok Fisik Saat Ini:</span>
+              <strong id="qh-current-stock" class="metric-value">0</strong>
+            </div>
+            <div class="snapshot-metric-pill pill-in">
+              <span class="metric-label">Total Masuk:</span>
+              <strong id="qh-total-in" class="metric-value text-success">+0</strong>
+            </div>
+            <div class="snapshot-metric-pill pill-out">
+              <span class="metric-label">Total Keluar:</span>
+              <strong id="qh-total-out" class="metric-value text-danger">-0</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Filter Arah Mutasi Cepat -->
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
+          <div class="radio-segmented-group" style="margin: 0;">
+            <label class="radio-segmented-label">
+              <input type="radio" name="qh-filter-type" value="all" checked>
+              <span class="radio-segmented-btn">↔️ Semua</span>
+            </label>
+            <label class="radio-segmented-label">
+              <input type="radio" name="qh-filter-type" value="incoming">
+              <span class="radio-segmented-btn btn-incoming">🟢 Masuk Saja</span>
+            </label>
+            <label class="radio-segmented-label">
+              <input type="radio" name="qh-filter-type" value="outgoing">
+              <span class="radio-segmented-btn btn-outgoing">🔴 Keluar Saja</span>
+            </label>
+          </div>
+          <button id="btn-goto-full-stock-card" class="btn btn-outline btn-sm" type="button" title="Buka di tab Laporan Owner Buku Stok">
+            <span>📖</span> Buka di Buku Stok Lengkap →
+          </button>
+        </div>
+
+        <div class="table-responsive" style="max-height: 320px; overflow-y: auto;">
+          <table class="data-table modern-report-table">
+            <thead>
+              <tr>
+                <th style="width: 140px;">Waktu</th>
+                <th style="width: 130px;">No. Dokumen</th>
+                <th style="width: 90px; text-align: center;">Tipe</th>
+                <th style="width: 75px; text-align: center;">Awal</th>
+                <th style="width: 85px; text-align: center;">Perubahan</th>
+                <th style="width: 75px; text-align: center;">Akhir</th>
+                <th>Keterangan / Notes</th>
+              </tr>
+            </thead>
+            <tbody id="quick-history-table-body">
+              <tr><td colspan="7" class="empty-state-cell">Memuat riwayat stok...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer" style="padding: 12px 20px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end;">
+        <button type="button" class="btn btn-primary" id="btn-close-item-history-footer">Selesai</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL PEMBAYARAN QRIS (Cashier POS) -->
+  <div id="modal-qris-payment" class="modal-overlay hidden">
+    <div class="modal modal-qris-compact" style="max-width: 370px; width: 92%; text-align: center; padding: 16px 18px 18px; border-radius: 16px; box-shadow: 0 20px 40px rgba(0,0,0,0.45); position: relative;">
+      <button type="button" class="modal-close" id="btn-close-qris-modal" style="position: absolute; right: 12px; top: 12px; font-size: 1rem; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; cursor: pointer; border-radius: 50%; border: none; background: rgba(255,255,255,0.10); color: var(--text-muted);">✕</button>
+
+      <!-- Header: Judul + No Transaksi -->
+      <div style="margin-bottom: 10px; padding-top: 2px;">
+        <h3 style="font-weight: 700; color: var(--primary); font-size: 1.1rem; margin: 0 0 3px 0; display: flex; align-items: center; justify-content: center; gap: 6px;">
+          <span>📱</span><span>Pembayaran QRIS</span>
+        </h3>
+        <p style="font-size: 0.8rem; color: var(--text-muted); margin: 0;">No Transaksi: <strong id="qris-trx-doc" style="color: var(--text-main); font-family: monospace;">TK-TRX-0000</strong></p>
+      </div>
+
+      <!-- Kartu QRIS Resmi Toko -->
+      <div class="qris-card-display-wrapper">
+        <div class="qris-card-inner-box">
+          <div class="qris-card-top-row">
+            <span class="qris-brand-bold">QRIS</span>
+            <span class="qris-gpn-label" id="qris-modal-bank">GPN | BERSAMA</span>
+          </div>
+          <div class="qris-merchant-sub" id="qris-modal-merchant">TOKO INAYAH</div>
+
+          <div class="qris-image-stage" style="padding: 6px 0;">
+            <img id="qris-qr-image" src="/qris-master.png" alt="QRIS Code" class="qris-main-img"
+              onerror="this.onerror=null; this.src='/qris-master.png?v=1'">
+          </div>
+
+          <div class="qris-nmid-label" id="qris-footer-code">NMID: ID1020025739371</div>
+        </div>
+      </div>
+
+      <!-- Elemen tersembunyi untuk kompatibilitas JS (tidak ditampilkan) -->
+      <span id="qris-total-amount" style="display:none;">Rp 0</span>
+      <div id="qris-status-box" style="display:none;">
+        <span class="pulse-indicator"></span>
+        <span id="qris-status-text">MENUNGGU PEMBAYARAN...</span>
+      </div>
+
+      <!-- Tombol Aksi Kasir -->
+      <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 14px;">
+        <button type="button" id="btn-qris-confirm" class="btn btn-success btn-block" style="font-weight: 700; font-size: 0.95rem; height: 44px; border-radius: 10px; letter-spacing: 0.3px;">
+          ✅ Konfirmasi Lunas
+        </button>
+        <button type="button" id="btn-qris-cancel" class="btn btn-outline-danger btn-block btn-sm" style="font-size: 0.82rem; height: 34px; border-radius: 8px;">
+          ❌ Batalkan Transaksi
+        </button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- PRINT RECEIPT SIMULATION (Hidden in Web View, Visible in Print Layout) -->
+  <div id="print-receipt-area" class="receipt-print-only">
+    <div class="receipt-print-wrapper">
+      <div class="receipt-header">
+        <h2>TOKO INAYAH</h2>
+        <p>Jl. Pembangunan No. 12, Jakarta</p>
+        <p>Telp: 0812-3456-7890</p>
+        <div class="divider-dashed"></div>
+      </div>
+      <div class="receipt-meta">
+        <p><span>No Nota:</span> <span id="rec-number">TRX-0000</span></p>
+        <p><span>Tanggal:</span> <span id="rec-date">2026-07-10 00:00:00</span></p>
+        <p><span>Kasir:</span> <span id="rec-cashier">Staff</span></p>
+        <div class="divider-dashed"></div>
+      </div>
+      <div class="receipt-items" id="rec-items-list">
+        <!-- Diisi dinamis -->
+      </div>
+      <div class="divider-dashed"></div>
+      <div class="receipt-totals">
+        <p class="receipt-total-row"><span>Total Belanja:</span> <span id="rec-grand-total">Rp 0</span></p>
+        <p class="receipt-total-row"><span>Uang Bayar:</span> <span id="rec-paid">Rp 0</span></p>
+        <p class="receipt-total-row"><span>Kembalian:</span> <span id="rec-change">Rp 0</span></p>
+      </div>
+      <div class="divider-dashed"></div>
+      <div class="receipt-footer">
+        <p>Terima Kasih Atas Kunjungan Anda</p>
+        <p>Barang yang sudah dibeli tidak dapat ditukar</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL MASTER KATEGORI (Friendly UX) -->
+  <div id="modal-kategori" class="modal-overlay hidden">
+    <div class="modal modal-enhanced" style="max-width:540px;">
+      <div class="modal-header">
+        <div class="modal-header-with-icon">
+          <div class="modal-icon-badge" id="modal-kategori-icon-badge">🏷️</div>
+          <div>
+            <h3 id="modal-kategori-title">Tambah Kategori</h3>
+            <p class="modal-subtitle">Isi nama kategori dan deskripsi untuk memudahkan pengelompokan barang</p>
+          </div>
+        </div>
+        <button class="modal-close" id="btn-close-modal-kategori" type="button">✕</button>
+      </div>
+      <form id="form-kategori" class="modal-body">
+        <input type="hidden" id="kategori-edit-id">
+
+        <!-- Quick Category Presets Chips -->
+        <div class="preset-suggestions-section" id="preset-suggestions-wrapper">
+          <label class="form-label-helper">💡 Rekomendasi Kategori Cepat (Klik untuk memilih):</label>
+          <div class="category-preset-chips" id="category-presets-list">
+            <button type="button" class="preset-chip" data-name="Bahan Pokok & Sembako" data-desc="Beras, minyak, gula, telur, tepung dan kebutuhan pokok">🍚 Sembako</button>
+            <button type="button" class="preset-chip" data-name="Makanan & Camilan" data-desc="Biskuit, keripik, cokelat dan camilan ringan">🍪 Camilan</button>
+            <button type="button" class="preset-chip" data-name="Minuman & Kopi" data-desc="Air mineral, jus, kopi, susu dan minuman segar">🥤 Minuman</button>
+            <button type="button" class="preset-chip" data-name="Mie & Makanan Instan" data-desc="Mie instan, bubur instan dan sarden kaleng">🍜 Mie & Instan</button>
+            <button type="button" class="preset-chip" data-name="Sabun & Perawatan Diri" data-desc="Sabun mandi, sampo, pasta gigi dan perawatan">🧴 Perawatan</button>
+            <button type="button" class="preset-chip" data-name="Kebersihan & Rumah Tangga" data-desc="Deterjen, pembersih lantai dan tisu">🧹 Kebersihan</button>
+            <button type="button" class="preset-chip" data-name="Bumbu & Masakan" data-desc="Penyedap rasa, kecap, saus dan bumbu rempah">🥫 Bumbu</button>
+            <button type="button" class="preset-chip" data-name="Alat Tulis & Kantor" data-desc="Buku tulis, pulpen, pensil dan perlengkapan">✏️ Alat Tulis</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="kategori-name" class="form-label">Nama Kategori <span class="required">*</span></label>
+          <div class="input-with-icon-wrap">
+            <span class="input-inline-icon" id="preview-category-icon">🏷️</span>
+            <input type="text" id="kategori-name" class="form-control" placeholder="Contoh: Makanan & Minuman" required autocomplete="off">
+          </div>
+          <span class="form-field-hint" id="kategori-name-hint">Nama kategori akan tampil pada filter katalog kasir</span>
+        </div>
+
+        <div class="form-group">
+          <label for="kategori-description" class="form-label">Deskripsi / Catatan (Opsional)</label>
+          <textarea id="kategori-description" class="form-control" rows="2" placeholder="Catatan singkat tentang jenis produk dalam kategori ini..."></textarea>
+        </div>
+
+        <!-- Live Visual Preview Box -->
+        <div class="modal-category-preview-box">
+          <span class="preview-box-label">Pratinjau Kartu:</span>
+          <div class="category-preview-card">
+            <span class="preview-card-icon" id="live-preview-icon">🏷️</span>
+            <div class="preview-card-text">
+              <strong id="live-preview-name">Nama Kategori</strong>
+              <p id="live-preview-desc">Deskripsi kategori...</p>
+            </div>
+            <span class="preview-card-badge" id="live-preview-badge">0 Produk</span>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" id="btn-cancel-kategori">Batal</button>
+          <button type="submit" class="btn btn-primary btn-save-category" id="btn-save-kategori">
+            <span class="save-icon">💾</span> Simpan Kategori
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL MASTER SATUAN -->
+  <div id="modal-satuan" class="modal-overlay hidden">
+    <div class="modal" style="max-width:480px;">
+      <div class="modal-header">
+        <h3 id="modal-satuan-title">Tambah Satuan</h3>
+        <button class="modal-close" id="btn-close-modal-satuan">✕</button>
+      </div>
+      <form id="form-satuan" class="modal-body">
+        <input type="hidden" id="satuan-edit-id">
+        <div class="modal-two-col">
+          <div class="form-group">
+            <label for="satuan-name">Nama Satuan <span class="required">*</span></label>
+            <input type="text" id="satuan-name" placeholder="Contoh: Pieces" required>
+          </div>
+          <div class="form-group">
+            <label for="satuan-code">Kode <span class="required">*</span></label>
+            <input type="text" id="satuan-code" placeholder="Contoh: PCS" style="text-transform:uppercase;" required>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" id="btn-cancel-satuan">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL SCAN BARCODE - UPDATE STOK -->
+  <div id="modal-scan-update" class="modal-overlay hidden">
+    <div class="modal" style="max-width:500px;">
+      <div class="modal-header">
+        <h3>📷 Update Stok via Scan Barcode</h3>
+        <button class="modal-close" id="btn-close-scan-update">✕</button>
+      </div>
+      <div class="modal-body">
+        <!-- Item Info Box -->
+        <div id="scan-update-item-info" class="scan-item-info-box">
+          <div class="scan-item-image-wrap" id="scan-item-img-wrap"></div>
+          <div class="scan-item-details">
+            <div class="scan-item-code" id="scan-item-code">-</div>
+            <div class="scan-item-name" id="scan-item-name">-</div>
+            <div class="scan-item-meta">
+              <span id="scan-item-category">-</span> · <span id="scan-item-unit">-</span>
+            </div>
+            <div class="scan-item-stock">
+              Stok Saat Ini: <strong id="scan-item-current-stock">0</strong>
+            </div>
+          </div>
+        </div>
+
+        <form id="form-scan-update">
+          <input type="hidden" id="scan-update-item-id">
+          <input type="hidden" id="scan-update-item-code-val">
+          <div class="form-group">
+            <label>Tipe Mutasi</label>
+            <div class="radio-group" style="margin-top:6px;">
+              <label class="radio-label">
+                <input type="radio" name="scan-mutation-type" value="GR" checked>
+                <span class="radio-custom-btn">🟢 Barang Masuk (GR)</span>
+              </label>
+              <label class="radio-label">
+                <input type="radio" name="scan-mutation-type" value="GI">
+                <span class="radio-custom-btn">🔴 Barang Keluar (GI)</span>
+              </label>
+              <label class="radio-label">
+                <input type="radio" name="scan-mutation-type" value="OPN">
+                <span class="radio-custom-btn">🔵 Opname (OPN)</span>
+              </label>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="scan-update-qty" id="scan-update-qty-label">Kuantitas Masuk</label>
+            <input type="number" id="scan-update-qty" placeholder="Masukkan kuantitas..." min="0" required>
+          </div>
+          <div class="form-group">
+            <label for="scan-update-notes">Keterangan</label>
+            <input type="text" id="scan-update-notes" placeholder="Keterangan (opsional)...">
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline" id="btn-cancel-scan-update">Batal</button>
+            <button type="submit" class="btn btn-primary">💾 Simpan Update Stok</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL TAMBAH & EDIT PRODUK (dari Master Produk) -->
+  <div id="modal-produk" class="modal-overlay hidden">
+    <div class="modal modal-enhanced" style="max-width:680px;">
+      <div class="modal-header">
+        <div class="modal-header-with-icon">
+          <div class="modal-icon-badge">📦</div>
+          <div>
+            <h3 id="modal-produk-title">Tambah Produk Baru</h3>
+            <p class="modal-subtitle" id="modal-produk-subtitle">Lengkapi detail produk, kode barcode, dan penetapan harga jual</p>
+          </div>
+        </div>
+        <button class="modal-close" id="btn-close-modal-produk" type="button">✕</button>
+      </div>
+      <form id="form-produk" class="modal-body custom-scrollbar" style="max-height: calc(85vh - 140px); overflow-y: auto;">
+        <input type="hidden" id="produk-edit-id">
+
+        <!-- SECTION 1: IDENTITAS PRODUK -->
+        <div class="modal-form-section">
+          <div class="form-section-header">
+            <span class="section-badge">1</span>
+            <span class="section-title">Identitas Produk</span>
+          </div>
+
+          <div class="modal-two-col">
+            <div class="form-group">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                <label for="produk-code" style="margin:0;">Barcode / SKU <span class="required">*</span></label>
+                <button type="button" id="btn-generate-barcode" class="btn-text-action" title="Acak kode barcode SKU baru">🎲 Acak Barcode</button>
+              </div>
+              <input type="text" id="produk-code" placeholder="Scan atau ketik kode barcode..." required autocomplete="off">
+            </div>
+            <div class="form-group">
+              <label for="produk-name">Nama Produk <span class="required">*</span></label>
+              <input type="text" id="produk-name" placeholder="Contoh: Indomie Goreng Spesial" required autocomplete="off">
+            </div>
+          </div>
+
+          <div class="modal-two-col">
+            <div class="form-group">
+              <label for="produk-category-id">Kategori</label>
+              <select id="produk-category-id">
+                <option value="">-- Pilih Kategori --</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="produk-unit-id">Satuan</label>
+              <select id="produk-unit-id">
+                <option value="">-- Pilih Satuan --</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- SECTION 2: PENETAPAN HARGA JUAL -->
+        <div class="modal-form-section" style="margin-top:14px;">
+          <div class="form-section-header">
+            <span class="section-badge">2</span>
+            <span class="section-title">Penetapan Harga Jual</span>
+          </div>
+
+          <div class="modal-two-col">
+            <div class="form-group">
+              <label for="produk-price-cost">Harga Beli / Modal Rp</label>
+              <input type="number" id="produk-price-cost" placeholder="0" min="0" value="0">
+            </div>
+            <div class="form-group">
+              <label for="produk-price-retail">Harga Jual (Eceran) Rp <span class="required">*</span></label>
+              <input type="number" id="produk-price-retail" placeholder="0" min="0" required>
+            </div>
+          </div>
+
+          <div class="modal-two-col">
+            <div class="form-group">
+              <label for="produk-price-wholesale">Harga Grosir Rp (Opsional)</label>
+              <input type="number" id="produk-price-wholesale" placeholder="0" min="0" value="0">
+            </div>
+            <div class="form-group">
+              <label for="produk-wholesale-min">Min. Pembelian Grosir (Qty)</label>
+              <input type="number" id="produk-wholesale-min" placeholder="12" min="1" value="12">
+            </div>
+          </div>
+        </div>
+
+        <!-- SECTION 3: STOK AWAL (Khusus Tambah Baru) -->
+        <div id="produk-initial-stock-group" class="modal-form-section" style="margin-top:14px;">
+          <div class="form-section-header">
+            <span class="section-badge">3</span>
+            <span class="section-title">Stok Awal Produk Baru</span>
+          </div>
+
+          <div class="modal-two-col">
+            <div class="form-group">
+              <label for="produk-stock">Kuantitas Stok Awal</label>
+              <input type="number" id="produk-stock" placeholder="0" min="0" value="0">
+            </div>
+            <div class="form-group">
+              <label for="produk-notes">Keterangan Mutasi Masuk (GR)</label>
+              <input type="text" id="produk-notes" placeholder="Stok awal barang baru" value="Stok awal barang baru">
+            </div>
+          </div>
+        </div>
+
+        <!-- HINT SAAT MODE EDIT -->
+        <div id="produk-edit-stock-hint" class="edit-stock-hint-box" style="display:none; margin-top:14px;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span>ℹ️ <strong>Stok Fisik Saat Ini:</strong></span>
+            <span id="produk-edit-current-stock" class="badge-stock badge-stock-ready">0 PCS</span>
+          </div>
+          <p style="margin:6px 0 0 0; font-size:0.8rem; color:var(--text-muted);">
+            Untuk menjaga integritas kartu stok dan riwayat mutasi, perubahan jumlah fisik dilakukan melalui menu <strong>Operasional > Adjust Stok (OPN)</strong>.
+          </p>
+        </div>
+
+        <div class="modal-footer" style="margin-top:20px; padding-top:14px; border-top:1px solid var(--border);">
+          <button type="button" class="btn btn-outline" id="btn-cancel-produk">Batal</button>
+          <button type="submit" class="btn btn-primary" id="btn-submit-produk">💾 Simpan Produk</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+  <!-- Global Toast Notification Container -->
+  <div id="toast-container" class="toast-container"></div>
+</body>
+</html>
