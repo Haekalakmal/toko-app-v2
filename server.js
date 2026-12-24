@@ -915,13 +915,80 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { pending, history });
     }
 
+    // ============================================================
+    // DRAFT TRANSAKSI (stok tidak dipotong)
+    // ============================================================
+    if (reqPath === '/api/drafts' && req.method === 'GET') {
+      const { username, role } = parsedUrl.query;
+      let rows;
+      if (role === 'owner') {
+        [rows] = await pool.query('SELECT * FROM transaction_drafts ORDER BY updated_at DESC');
+      } else {
+        [rows] = await pool.query('SELECT * FROM transaction_drafts WHERE cashier_username = ? ORDER BY updated_at DESC', [username || '']);
+      }
+      rows.forEach(r => { try { r.items = JSON.parse(r.items); } catch (e) { r.items = []; } });
+      return sendJson(res, 200, rows);
+    }
+
+    if (reqPath === '/api/drafts' && req.method === 'POST') {
+      const body = await getRequestBody(req);
+      const { id, cashier_username, cashier_name, role_executed, items, total_estimate, note } = body;
+      if (!Array.isArray(items) || items.length === 0) return sendJson(res, 400, { error: 'Keranjang kosong, tidak ada yang disimpan' });
+      const itemsJson = JSON.stringify(items);
+      if (id) {
+        const [ex] = await pool.query('SELECT id FROM transaction_drafts WHERE id = ?', [id]);
+        if (ex.length > 0) {
+          await pool.query('UPDATE transaction_drafts SET items = ?, total_estimate = ?, note = ? WHERE id = ?', [itemsJson, parseInt(total_estimate) || 0, note || null, id]);
+          const [r] = await pool.query('SELECT * FROM transaction_drafts WHERE id = ?', [id]);
+          return sendJson(res, 200, r[0]);
+        }
+      }
+      const newId = generateGUID();
+      const draftNo = await getNextDocumentNumber('DRF');
+      await pool.query(`
+        INSERT INTO transaction_drafts (id, draft_number, cashier_username, cashier_name, role_executed, items, total_estimate, note)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `, [newId, draftNo, cashier_username || 'staff', cashier_name || null, role_executed || 'staff', itemsJson, parseInt(total_estimate) || 0, note || null]);
+      const [r] = await pool.query('SELECT * FROM transaction_drafts WHERE id = ?', [newId]);
+      return sendJson(res, 201, r[0]);
+    }
+
+    if (reqPath.startsWith('/api/drafts/') && req.method === 'DELETE') {
+      const draftId = reqPath.split('/')[3];
+      await pool.query('DELETE FROM transaction_drafts WHERE id = ?', [draftId]);
+      return sendJson(res, 200, { success: true });
+    }
+
+    // DETAIL TRANSAKSI (untuk cetak ulang struk)
+    if (/^\/api\/transactions\/[^/]+$/.test(reqPath) && req.method === 'GET') {
+      const trxId = reqPath.split('/')[3];
+      const [rows] = await pool.query('SELECT * FROM transactions WHERE id = ? OR doc_number = ?', [trxId, trxId]);
+      if (rows.length === 0) return sendJson(res, 404, { error: 'Transaksi tidak ditemukan' });
+      const trx = rows[0];
+      const [items] = await pool.query(`
+        SELECT ti.*, i.name, i.code
+        FROM transaction_items ti
+        LEFT JOIN items i ON ti.item_id = i.id
+        WHERE ti.transaction_id = ?
+      `, [trx.id]);
+      trx.items = items;
+      return sendJson(res, 200, trx);
+    }
+
     // REPORTS
     if (reqPath === '/api/reports/sales' && req.method === 'GET') {
       const period = parsedUrl.query.period;
       const dateVal = parsedUrl.query.date;
-      if (!period || !dateVal) return sendJson(res, 400, { error: 'Parameter period dan date wajib' });
-
-      const [transactions] = await pool.query('SELECT * FROM transactions WHERE date LIKE ? ORDER BY date DESC', [dateVal + '%']);
+      let transactions;
+      if (period === 'range') {
+        const start = parsedUrl.query.start;
+        const end = parsedUrl.query.end;
+        if (!start || !end) return sendJson(res, 400, { error: 'Parameter start dan end wajib' });
+        [transactions] = await pool.query('SELECT * FROM transactions WHERE DATE(date) BETWEEN ? AND ? ORDER BY date DESC', [start, end]);
+      } else {
+        if (!period || !dateVal) return sendJson(res, 400, { error: 'Parameter period dan date wajib' });
+        [transactions] = await pool.query('SELECT * FROM transactions WHERE date LIKE ? ORDER BY date DESC', [dateVal + '%']);
+      }
 
       let totalOmset = 0;
       let successTrxCount = 0;

@@ -287,6 +287,22 @@ async function initDatabase() {
       `);
     }
 
+    // 11. Transaction Drafts (transaksi belum selesai, stok TIDAK dipotong)
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS transaction_drafts (
+        id CHAR(36) PRIMARY KEY,
+        draft_number VARCHAR(255) UNIQUE NOT NULL,
+        cashier_username VARCHAR(255) NOT NULL,
+        cashier_name VARCHAR(255) DEFAULT NULL,
+        role_executed VARCHAR(50) DEFAULT 'staff',
+        items LONGTEXT NOT NULL,
+        total_estimate INT NOT NULL DEFAULT 0,
+        note VARCHAR(255) DEFAULT NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+      )
+    `);
+
     connection.release();
     console.log('Database MySQL initialized successfully (GUID mode).');
   } catch (err) {

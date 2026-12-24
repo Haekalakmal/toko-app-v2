@@ -280,6 +280,16 @@
                 <span class="checkout-btn-text">Bayar & Cetak Struk</span>
                 <span class="checkout-btn-shortcut">ENTER</span>
               </button>
+
+              <!-- Draft & Cetak Ulang -->
+              <div class="pos-secondary-actions">
+                <button type="button" id="btn-save-draft" class="pos-sec-btn" title="Simpan keranjang sebagai draft (stok tidak dipotong)">💾 Simpan Draft</button>
+                <button type="button" id="btn-open-drafts" class="pos-sec-btn" title="Lihat daftar transaksi draft">📋 Draft <span id="draft-count-badge" class="draft-count-badge">0</span></button>
+              </div>
+              <div id="active-draft-info" class="active-draft-info hidden"></div>
+              <button type="button" id="btn-reprint-last" class="pos-reprint-btn hidden" title="Cetak ulang struk transaksi terakhir">
+                🖨️ Cetak Ulang Struk Terakhir <span id="reprint-last-doc" class="reprint-doc"></span>
+              </button>
             </div>
           </div>
         </div>
@@ -333,10 +343,15 @@
                 </div>
 
                 <div class="form-group" style="margin-bottom: 12px;">
-                  <label for="adjust-item-select">Pilih Barang</label>
-                  <select id="adjust-item-select">
+                  <label for="adjust-item-search">Pilih Barang (ketik nama / kode katalog)</label>
+                  <div class="item-combobox" id="adjust-item-combobox">
+                    <input type="text" id="adjust-item-search" class="item-combobox-input" placeholder="🔍 Cari nama barang atau kode katalog..." autocomplete="off">
+                    <button type="button" class="item-combobox-toggle" id="adjust-item-toggle" tabindex="-1" title="Tampilkan semua barang">▾</button>
+                    <div class="item-combobox-list hidden" id="adjust-item-list"></div>
+                  </div>
+                  <!-- Hidden select tetap dipakai oleh logika lama -->
+                  <select id="adjust-item-select" style="display:none;">
                     <option value="">-- Pilih Barang --</option>
-                    <!-- Diisi via JS -->
                   </select>
                   <div class="info-current-stock" id="adjust-current-stock-info"></div>
                 </div>
@@ -458,18 +473,46 @@
                     <select id="sales-report-period" class="form-select-modern">
                       <option value="daily">Harian</option>
                       <option value="monthly">Bulanan</option>
+                      <option value="range">Rentang Tanggal</option>
                     </select>
                   </div>
                   <div class="filter-input-wrap">
                     <label for="sales-report-date-daily" class="filter-label">Pilih Tanggal</label>
                     <input type="date" id="sales-report-date-daily" class="form-input-modern">
                     <input type="month" id="sales-report-date-monthly" class="form-input-modern hidden">
+                    <div id="sales-report-range-wrap" class="date-range-wrap hidden">
+                      <input type="date" id="sales-report-start" class="form-input-modern" title="Dari tanggal">
+                      <span class="range-sep">s/d</span>
+                      <input type="date" id="sales-report-end" class="form-input-modern" title="Sampai tanggal">
+                    </div>
                   </div>
                   <button id="btn-load-sales-report" class="btn btn-primary btn-report-action" type="button">
                     <span>🔍</span> Tampilkan Laporan
                   </button>
                 </div>
               </div>
+            </div>
+            <!-- Filter lanjutan penjualan -->
+            <div class="report-adv-filters">
+              <select id="sales-filter-method" class="form-select-sm">
+                <option value="">Semua Metode</option>
+                <option value="cash">Tunai</option>
+                <option value="qris">QRIS</option>
+              </select>
+              <select id="sales-filter-status" class="form-select-sm">
+                <option value="">Semua Status</option>
+                <option value="lunas">Lunas</option>
+                <option value="pending">Pending</option>
+                <option value="batal">Dibatalkan</option>
+              </select>
+              <select id="sales-filter-cashier" class="form-select-sm">
+                <option value="">Semua Kasir</option>
+              </select>
+              <div class="adv-search-wrap">
+                <span>🔍</span>
+                <input type="text" id="sales-filter-search" placeholder="Cari no. dokumen / nama barang..." autocomplete="off">
+              </div>
+              <button type="button" id="btn-export-sales" class="btn-export-excel">📥 Export Excel</button>
             </div>
           </div>
 
@@ -553,6 +596,14 @@
                 <button id="btn-clear-mutations-search" class="btn-clear hidden" type="button">✕</button>
               </div>
             </div>
+            <div class="report-adv-filters">
+              <label class="filter-label" style="margin:0;">Tanggal:</label>
+              <input type="date" id="mutations-filter-start" class="form-input-modern" title="Dari tanggal">
+              <span class="range-sep">s/d</span>
+              <input type="date" id="mutations-filter-end" class="form-input-modern" title="Sampai tanggal">
+              <button type="button" id="btn-reset-mutations-date" class="btn btn-outline btn-sm">Reset</button>
+              <button type="button" id="btn-export-mutations" class="btn-export-excel">📥 Export Excel</button>
+            </div>
           </div>
 
           <div class="table-responsive report-table-wrap">
@@ -615,6 +666,7 @@
                 <button type="button" class="stock-status-chip chip-low" data-stock-filter="low">Menipis (1-10)</button>
                 <button type="button" class="stock-status-chip chip-empty" data-stock-filter="empty">Habis (0)</button>
               </div>
+              <button type="button" id="btn-export-stock" class="btn-export-excel">📥 Export Excel</button>
             </div>
           </div>
 
@@ -680,6 +732,14 @@
                   </label>
                 </div>
               </div>
+            </div>
+            <div class="report-adv-filters">
+              <label class="filter-label" style="margin:0;">Tanggal:</label>
+              <input type="date" id="stockcard-filter-start" class="form-input-modern" title="Dari tanggal">
+              <span class="range-sep">s/d</span>
+              <input type="date" id="stockcard-filter-end" class="form-input-modern" title="Sampai tanggal">
+              <button type="button" id="btn-reset-stockcard-date" class="btn btn-outline btn-sm">Reset</button>
+              <button type="button" id="btn-export-stockcard" class="btn-export-excel">📥 Export Excel</button>
             </div>
 
             <!-- Dynamic Product Snapshot Card (Muncul saat barang dipilih) -->
@@ -808,6 +868,20 @@
               <button id="btn-refresh-staff-report" class="btn btn-outline btn-sm" type="button">
                 <span>🔄</span> Segarkan Data
               </button>
+            </div>
+            <div class="report-adv-filters">
+              <select id="staff-filter-method" class="form-select-sm">
+                <option value="">Semua Metode</option>
+                <option value="cash">Tunai</option>
+                <option value="qris">QRIS</option>
+              </select>
+              <select id="staff-filter-status" class="form-select-sm">
+                <option value="">Semua Status</option>
+                <option value="lunas">Lunas</option>
+                <option value="pending">Pending</option>
+                <option value="batal">Batal</option>
+              </select>
+              <button type="button" id="btn-export-staff" class="btn-export-excel">📥 Export Excel</button>
             </div>
           </div>
 
@@ -1862,6 +1936,25 @@
   </div>
 
 
+  <!-- MODAL DAFTAR DRAFT TRANSAKSI -->
+  <div id="modal-drafts" class="modal-overlay hidden">
+    <div class="modal modal-enhanced" style="max-width:720px;">
+      <div class="modal-header">
+        <div class="modal-header-with-icon">
+          <div class="modal-icon-badge">📋</div>
+          <div>
+            <h3>Transaksi Draft</h3>
+            <p class="modal-subtitle">Transaksi yang belum selesai. Stok belum dipotong sampai transaksi dibayar.</p>
+          </div>
+        </div>
+        <button class="modal-close" id="btn-close-drafts" type="button">✕</button>
+      </div>
+      <div class="modal-body custom-scrollbar" style="max-height: 65vh; overflow-y:auto;">
+        <div id="drafts-list" class="drafts-list"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- PRINT RECEIPT SIMULATION (Hidden in Web View, Visible in Print Layout) -->
   <div id="print-receipt-area" class="receipt-print-only">
     <div class="receipt-print-wrapper">
@@ -1875,6 +1968,7 @@
         <p><span>No Nota:</span> <span id="rec-number">TRX-0000</span></p>
         <p><span>Tanggal:</span> <span id="rec-date">2026-07-10 00:00:00</span></p>
         <p><span>Kasir:</span> <span id="rec-cashier">Staff</span></p>
+        <p id="rec-reprint-row" class="receipt-reprint-mark" style="display:none;">*** CETAK ULANG ***</p>
         <div class="divider-dashed"></div>
       </div>
       <div class="receipt-items" id="rec-items-list">
@@ -2170,7 +2264,9 @@
     </div>
   </div>
 
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="app.js"></script>
+  <script src="features.js"></script>
   <!-- Global Toast Notification Container -->
   <div id="toast-container" class="toast-container"></div>
 </body>
