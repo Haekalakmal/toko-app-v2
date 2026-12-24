@@ -596,7 +596,7 @@ const server = http.createServer(async (req, res) => {
     // ============================================================
     if (reqPath === '/api/transactions' && req.method === 'POST') {
       const body = await getRequestBody(req);
-      const { role_executed, cashier_name, cashier_username, items, amount_paid, payment_method, payment_status } = body;
+      const { role_executed, cashier_name, cashier_username, items, amount_paid, payment_method, payment_status, customer_name } = body;
       if (!items || items.length === 0) return sendJson(res, 400, { error: 'Keranjang kosong' });
 
       const connection = await pool.getConnection();
@@ -623,42 +623,27 @@ const server = http.createServer(async (req, res) => {
           });
         }
 
-        let checkAmountPaid = parseInt(amount_paid) || 0;
+        let checkAmountPaid = Math.max(0, parseInt(amount_paid) || 0);
         let payStatus = payment_status || 'lunas';
-        let payMethod = payment_method || 'cash';
+        let payMethod = 'cash';
         let changeDue = 0;
-        let midtransTrxId = null, midtransOrderId = null, midtransQrUrl = null;
 
-        if (payMethod === 'cash') {
-          if (checkAmountPaid < totalPrice) throw new Error('Uang kurang');
-          changeDue = checkAmountPaid - totalPrice;
+        if (checkAmountPaid < totalPrice) {
+          if (payStatus !== 'belum_lunas') throw new Error('Uang kurang');
+          changeDue = 0;
         } else {
-          checkAmountPaid = payStatus === 'lunas' ? totalPrice : 0;
+          payStatus = 'lunas';
+          changeDue = checkAmountPaid - totalPrice;
         }
 
         const docNoTrx = await getNextDocumentNumber('TRX');
         const trxId = generateGUID();
-
-        if (payMethod === 'qris' && payStatus === 'pending') {
-          midtransOrderId = `${docNoTrx}-${Date.now()}`;
-          try {
-            const chargeRes = await callMidtransAPI('POST', '/v2/charge', {
-              payment_type: 'qris', transaction_details: { order_id: midtransOrderId, gross_amount: totalPrice },
-              qris: { acquirer: 'gopay' }
-            });
-            if (chargeRes && chargeRes.actions) {
-              const qrAction = chargeRes.actions.find(a => a.name === 'generate-qr-code');
-              if (qrAction) { midtransTrxId = chargeRes.transaction_id; midtransQrUrl = qrAction.url; }
-            }
-          } catch (err) {
-            midtransTrxId = `SIMULATED-${Date.now()}`;
-          }
-        }
+        const custName = customer_name ? String(customer_name).trim() || null : null;
 
         await connection.query(`
-          INSERT INTO transactions (id, doc_number, date, role_executed, cashier_name, cashier_username, total_price, amount_paid, change_due, payment_method, payment_status, midtrans_id, midtrans_order_id, midtrans_qr_url, created_by)
-          VALUES (?, ?, NOW(), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `, [trxId, docNoTrx, role_executed || 'staff', cashier_name || 'Staff Kasir', cashier_username || 'staff', totalPrice, checkAmountPaid, changeDue, payMethod, payStatus, midtransTrxId, midtransOrderId, midtransQrUrl, cashier_username || 'staff']);
+          INSERT INTO transactions (id, doc_number, date, role_executed, cashier_name, cashier_username, customer_name, total_price, amount_paid, change_due, payment_method, payment_status, created_by)
+          VALUES (?, ?, NOW(), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `, [trxId, docNoTrx, role_executed || 'staff', cashier_name || 'Staff Kasir', cashier_username || 'staff', custName, totalPrice, checkAmountPaid, changeDue, payMethod, payStatus, cashier_username || 'staff']);
 
         const docNoGi = await getNextDocumentNumber('GI');
         const mutId = generateGUID();
@@ -959,6 +944,116 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { success: true });
     }
 
+    // ============================================================
+    // OUTSTANDING TRANSAKSI (HUTANG) & PEMBAYARAN HUTANG
+    // ============================================================
+    if (reqPath === '/api/debts' && req.method === 'GET') {
+      const statusFilter = parsedUrl.query.status || 'belum_lunas';
+      let rows;
+      if (statusFilter === 'lunas') {
+        [rows] = await pool.query(`
+          SELECT t.* FROM transactions t
+          WHERE t.payment_status = 'lunas'
+            AND EXISTS (SELECT 1 FROM debt_payments dp WHERE dp.transaction_id = t.id)
+          ORDER BY t.date DESC
+        `);
+      } else if (statusFilter === 'all') {
+        [rows] = await pool.query(`
+          SELECT t.* FROM transactions t
+          WHERE t.payment_status = 'belum_lunas'
+            OR EXISTS (SELECT 1 FROM debt_payments dp WHERE dp.transaction_id = t.id)
+          ORDER BY (t.payment_status = 'belum_lunas') DESC, t.date DESC
+        `);
+      } else {
+        [rows] = await pool.query(`
+          SELECT t.* FROM transactions t
+          WHERE t.payment_status = 'belum_lunas'
+          ORDER BY t.date DESC
+        `);
+      }
+
+      for (const t of rows) {
+        const [items] = await pool.query(`
+          SELECT ti.*, i.name, i.code
+          FROM transaction_items ti
+          LEFT JOIN items i ON ti.item_id = i.id
+          WHERE ti.transaction_id = ?
+        `, [t.id]);
+        const [payments] = await pool.query(`
+          SELECT * FROM debt_payments WHERE transaction_id = ? ORDER BY payment_date DESC
+        `, [t.id]);
+        t.items = items;
+        t.payments = payments;
+        t.remaining_debt = Math.max(0, (t.total_price || 0) - (t.amount_paid || 0));
+      }
+      return sendJson(res, 200, rows);
+    }
+
+    if (reqPath.startsWith('/api/debts/') && reqPath.endsWith('/pay') && req.method === 'POST') {
+      const trxId = reqPath.split('/')[3];
+      const body = await getRequestBody(req);
+      const payAmount = parseInt(body.amount, 10) || 0;
+      const cashierUsername = body.cashier_username || 'staff';
+      const cashierName = body.cashier_name || cashierUsername;
+      const note = body.note ? String(body.note).trim() || null : null;
+
+      if (payAmount <= 0) return sendJson(res, 400, { error: 'Nominal pembayaran harus lebih dari Rp 0' });
+
+      const connection = await pool.getConnection();
+      try {
+        await connection.beginTransaction();
+        const [trxRows] = await connection.query('SELECT * FROM transactions WHERE id = ? FOR UPDATE', [trxId]);
+        if (trxRows.length === 0) throw new Error('Transaksi tidak ditemukan');
+        const trx = trxRows[0];
+
+        if (trx.payment_status !== 'belum_lunas') {
+          throw new Error('Transaksi ini sudah lunas atau dibatalkan');
+        }
+
+        const remaining = Math.max(0, trx.total_price - trx.amount_paid);
+        if (payAmount > remaining) {
+          throw new Error(`Nominal melebihi sisa hutang (Rp ${remaining.toLocaleString('id-ID')})`);
+        }
+
+        const payDocNo = await getNextDocumentNumber('PAY');
+        const payId = generateGUID();
+
+        await connection.query(`
+          INSERT INTO debt_payments (id, doc_number, transaction_id, payment_date, amount, cashier_username, cashier_name, note)
+          VALUES (?, ?, ?, NOW(), ?, ?, ?, ?)
+        `, [payId, payDocNo, trxId, payAmount, cashierUsername, cashierName, note]);
+
+        const newAmountPaid = trx.amount_paid + payAmount;
+        const newStatus = newAmountPaid >= trx.total_price ? 'lunas' : 'belum_lunas';
+
+        await connection.query(`
+          UPDATE transactions SET amount_paid = ?, payment_status = ? WHERE id = ?
+        `, [newAmountPaid, newStatus, trxId]);
+
+        await connection.commit();
+
+        const [updatedRows] = await pool.query('SELECT * FROM transactions WHERE id = ?', [trxId]);
+        const [items] = await pool.query(`
+          SELECT ti.*, i.name, i.code FROM transaction_items ti LEFT JOIN items i ON ti.item_id = i.id WHERE ti.transaction_id = ?
+        `, [trxId]);
+        const [payments] = await pool.query('SELECT * FROM debt_payments WHERE transaction_id = ? ORDER BY payment_date DESC', [trxId]);
+        const updatedTrx = {
+          ...updatedRows[0],
+          items,
+          payments,
+          remaining_debt: Math.max(0, updatedRows[0].total_price - updatedRows[0].amount_paid)
+        };
+        const [newPay] = await pool.query('SELECT * FROM debt_payments WHERE id = ?', [payId]);
+
+        return sendJson(res, 200, { message: newStatus === 'lunas' ? 'Hutang lunas!' : 'Pembayaran sebagian berhasil dicatat', transaction: updatedTrx, payment: newPay[0] });
+      } catch (err) {
+        await connection.rollback();
+        return sendJson(res, 400, { error: err.message });
+      } finally {
+        connection.release();
+      }
+    }
+
     // DETAIL TRANSAKSI (untuk cetak ulang struk)
     if (/^\/api\/transactions\/[^/]+$/.test(reqPath) && req.method === 'GET') {
       const trxId = reqPath.split('/')[3];
@@ -980,24 +1075,44 @@ const server = http.createServer(async (req, res) => {
       const period = parsedUrl.query.period;
       const dateVal = parsedUrl.query.date;
       let transactions;
+      let debtPayments;
       if (period === 'range') {
         const start = parsedUrl.query.start;
         const end = parsedUrl.query.end;
         if (!start || !end) return sendJson(res, 400, { error: 'Parameter start dan end wajib' });
         [transactions] = await pool.query('SELECT * FROM transactions WHERE DATE(date) BETWEEN ? AND ? ORDER BY date DESC', [start, end]);
+        [debtPayments] = await pool.query(`
+          SELECT dp.*, t.doc_number as trx_doc_number, t.customer_name, t.total_price as trx_total_price, t.payment_status as trx_payment_status
+          FROM debt_payments dp
+          JOIN transactions t ON dp.transaction_id = t.id
+          WHERE DATE(dp.payment_date) BETWEEN ? AND ?
+          ORDER BY dp.payment_date DESC
+        `, [start, end]);
       } else {
         if (!period || !dateVal) return sendJson(res, 400, { error: 'Parameter period dan date wajib' });
         [transactions] = await pool.query('SELECT * FROM transactions WHERE date LIKE ? ORDER BY date DESC', [dateVal + '%']);
+        [debtPayments] = await pool.query(`
+          SELECT dp.*, t.doc_number as trx_doc_number, t.customer_name, t.total_price as trx_total_price, t.payment_status as trx_payment_status
+          FROM debt_payments dp
+          JOIN transactions t ON dp.transaction_id = t.id
+          WHERE dp.payment_date LIKE ?
+          ORDER BY dp.payment_date DESC
+        `, [dateVal + '%']);
       }
 
       let totalOmset = 0;
       let successTrxCount = 0;
+      let totalPiutang = 0;
+      let debtTrxCount = 0;
       const transactionsWithDetails = [];
 
       for (const t of transactions) {
         if (t.payment_status === 'lunas') {
           totalOmset += t.total_price;
           successTrxCount++;
+        } else if (t.payment_status === 'belum_lunas') {
+          totalPiutang += Math.max(0, t.total_price - t.amount_paid);
+          debtTrxCount++;
         }
         const [items] = await pool.query(`
           SELECT ti.*, i.name, i.code 
@@ -1008,8 +1123,12 @@ const server = http.createServer(async (req, res) => {
         transactionsWithDetails.push({ ...t, items });
       }
 
+      const totalDebtPayments = debtPayments.reduce((sum, dp) => sum + (dp.amount || 0), 0);
+
       return sendJson(res, 200, {
         period, filter_date: dateVal, transaction_count: successTrxCount, total_omset: totalOmset,
+        debt_trx_count: debtTrxCount, total_piutang: totalPiutang,
+        debt_payments: debtPayments, total_debt_payments: totalDebtPayments,
         transactions: transactionsWithDetails
       });
     }
@@ -1064,54 +1183,6 @@ const server = http.createServer(async (req, res) => {
         ORDER BY sm.date DESC
       `, [itemId]);
       return sendJson(res, 200, mutations);
-    }
-
-    // ============================================================
-    // MASTER QRIS (Single Store QRIS)
-    // ============================================================
-    if (reqPath === '/api/qris' && req.method === 'GET') {
-      const [rows] = await pool.query('SELECT * FROM qris_master WHERE id = 1');
-      if (rows.length === 0) {
-        return sendJson(res, 200, {
-          id: 1,
-          merchant_name: 'TOKO INAYAH',
-          nmid: 'ID1020025739371',
-          bank_name: 'GPN | BERSAMA',
-          account_name: 'TOKO INAYAH',
-          image_url: '/qris-master.png',
-          is_active: 1
-        });
-      }
-      return sendJson(res, 200, rows[0]);
-    }
-
-    if (reqPath === '/api/qris' && (req.method === 'POST' || req.method === 'PUT')) {
-      const body = await getRequestBody(req);
-      const { merchant_name, nmid, bank_name, account_name, image_url, is_active, user_id } = body;
-
-      await pool.query(`
-        INSERT INTO qris_master (id, merchant_name, nmid, bank_name, account_name, image_url, is_active, updated_by)
-        VALUES (1, ?, ?, ?, ?, ?, ?, ?)
-        ON DUPLICATE KEY UPDATE
-          merchant_name = VALUES(merchant_name),
-          nmid = VALUES(nmid),
-          bank_name = VALUES(bank_name),
-          account_name = VALUES(account_name),
-          image_url = VALUES(image_url),
-          is_active = VALUES(is_active),
-          updated_by = VALUES(updated_by)
-      `, [
-        merchant_name ? merchant_name.trim() : 'TOKO INAYAH',
-        nmid ? nmid.trim() : 'ID1020025739371',
-        bank_name ? bank_name.trim() : 'GPN | BERSAMA',
-        account_name ? account_name.trim() : 'TOKO INAYAH',
-        image_url || '/qris-master.png',
-        is_active !== undefined ? (is_active ? 1 : 0) : 1,
-        user_id || 'owner'
-      ]);
-
-      const [rows] = await pool.query('SELECT * FROM qris_master WHERE id = 1');
-      return sendJson(res, 200, { message: 'Master QRIS berhasil disimpan', data: rows[0] });
     }
 
     // Fallback to static

@@ -138,6 +138,10 @@ async function initDatabase() {
       if (colCancel.length === 0) {
         await connection.query('ALTER TABLE transactions ADD COLUMN cancel_reason TEXT DEFAULT NULL');
       }
+      const [colCustomer] = await connection.query("SHOW COLUMNS FROM transactions LIKE 'customer_name'");
+      if (colCustomer.length === 0) {
+        await connection.query('ALTER TABLE transactions ADD COLUMN customer_name VARCHAR(255) DEFAULT NULL');
+      }
     } catch (e) {}
 
     // 6. Transaction Items - pakai GUID
@@ -300,6 +304,21 @@ async function initDatabase() {
         note VARCHAR(255) DEFAULT NULL,
         created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
         updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+      )
+    `);
+
+    // 12. Debt Payments (Pembayaran / Cicilan / Pelunasan Hutang)
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS debt_payments (
+        id CHAR(36) PRIMARY KEY,
+        doc_number VARCHAR(255) UNIQUE NOT NULL,
+        transaction_id CHAR(36) NOT NULL,
+        payment_date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        amount INT NOT NULL,
+        cashier_username VARCHAR(255) NOT NULL,
+        cashier_name VARCHAR(255) DEFAULT NULL,
+        note VARCHAR(255) DEFAULT NULL,
+        FOREIGN KEY(transaction_id) REFERENCES transactions(id) ON DELETE CASCADE
       )
     `);
 

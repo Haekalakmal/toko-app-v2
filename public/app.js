@@ -1373,8 +1373,6 @@ function switchView(viewId) {
     loadMasterSatuan();
   } else if (viewId === 'view-master-produk') {
     loadMasterProduk();
-  } else if (viewId === 'view-master-qris') {
-    loadMasterQris();
   }
 }
 

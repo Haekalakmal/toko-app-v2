@@ -39,6 +39,7 @@ const fx = {
   },
   statusLabel(t) {
     if (t.payment_status === 'batal') return 'Dibatalkan';
+    if (t.payment_status === 'belum_lunas') return 'Belum Lunas (Hutang)';
     if (t.payment_status === 'lunas') return 'Lunas';
     return 'Pending';
   }
@@ -112,6 +113,18 @@ Object.assign(dbService, {
     const res = await fetch(`/api/drafts/${id}`, { method: 'DELETE' });
     if (!res.ok) throw new Error((await res.json()).error || 'Gagal menghapus draft');
     return res.json();
+  },
+  async getDebts(status = 'belum_lunas') {
+    const res = await fetch(`/api/debts?status=${encodeURIComponent(status)}`);
+    if (!res.ok) throw new Error((await res.json()).error || 'Gagal memuat daftar hutang');
+    return res.json();
+  },
+  async payDebt(trxId, payload) {
+    const res = await fetch(`/api/debts/${encodeURIComponent(trxId)}/pay`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+    });
+    if (!res.ok) throw new Error((await res.json()).error || 'Gagal memproses pembayaran hutang');
+    return res.json();
   }
 });
 
@@ -128,6 +141,29 @@ function renderReceiptEx(res, isReprint = false) {
   if (cashierEl) cashierEl.textContent = fx.cleanCashier(res.cashier_name, res.cashier_username);
   const mark = document.getElementById('rec-reprint-row');
   if (mark) mark.style.display = isReprint ? 'block' : 'none';
+
+  const custRow = document.getElementById('rec-customer-row');
+  const custEl = document.getElementById('rec-customer');
+  if (custRow && custEl) {
+    if (res.customer_name) {
+      custEl.textContent = res.customer_name;
+      custRow.style.display = 'flex';
+    } else {
+      custRow.style.display = 'none';
+    }
+  }
+
+  const debtRow = document.getElementById('rec-debt-row');
+  const debtEl = document.getElementById('rec-debt');
+  if (debtRow && debtEl) {
+    const remaining = Math.max(0, (res.total_price || 0) - (res.amount_paid || 0));
+    if (res.payment_status === 'belum_lunas' && remaining > 0) {
+      debtEl.textContent = fx.rp(remaining);
+      debtRow.style.display = 'flex';
+    } else {
+      debtRow.style.display = 'none';
+    }
+  }
 }
 
 // Dipanggil oleh app.js saat transaksi selesai -> simpan sebagai "struk terakhir"
@@ -158,8 +194,8 @@ function printReceiptNow(trx, isReprint) {
 window.reprintReceipt = async function (trxId) {
   try {
     const trx = await dbService.getTransactionDetail(trxId);
-    if (trx.payment_status !== 'lunas') {
-      fx.toast('Hanya transaksi berstatus Lunas yang dapat dicetak ulang.', 'error');
+    if (trx.payment_status !== 'lunas' && trx.payment_status !== 'belum_lunas') {
+      fx.toast('Transaksi yang dibatalkan tidak dapat dicetak ulang.', 'error');
       return;
     }
     printReceiptNow(trx, true);
@@ -473,16 +509,18 @@ dbService.processTransaction = async function (data) {
   return res;
 };
 
-// Refresh badge draft saat login / pindah ke kasir
+// Refresh badge draft & hutang saat login / pindah view
 const _origSwitchView = switchView;
 switchView = function (viewId) {
   _origSwitchView(viewId);
   if (viewId === 'view-pos') refreshDraftCount();
+  if (viewId === 'view-debts') loadDebtsView();
 };
 const _origHandleLogin = handleLogin;
 handleLogin = async function () {
   await _origHandleLogin.apply(this, arguments);
   refreshDraftCount();
+  refreshDebtBadge();
   updateReprintButton();
 };
 const _origHandleLogout = handleLogout;
@@ -491,6 +529,315 @@ handleLogout = function () {
   updateActiveDraftInfo();
   return _origHandleLogout.apply(this, arguments);
 };
+
+// =================================================================
+// 3B. KASIR: PEMBAYARAN KURANG -> HUTANG (BELUM LUNAS)
+// =================================================================
+let pendingDebtCheckout = null;
+
+calculateChange = function () {
+  const total = getCartGrandTotal();
+  const changeText = document.getElementById('payment-change');
+  const changeBox = document.getElementById('change-info-box');
+  const btnCheckout = document.getElementById('btn-checkout');
+  const payInput = document.getElementById('payment-received');
+  const rawDigits = (payInput?.value || '').replace(/\D/g, '');
+  const pay = rawDigits ? parseInt(rawDigits, 10) : 0;
+  const changeVal = pay - total;
+
+  if (total <= 0) {
+    if (changeText) changeText.textContent = 'Rp 0';
+    if (changeBox) changeBox.className = 'change-display-row';
+    if (btnCheckout) btnCheckout.disabled = true;
+    return;
+  }
+
+  if (btnCheckout) btnCheckout.disabled = false;
+
+  if (changeVal < 0) {
+    if (changeText) {
+      changeText.textContent = `Kurang ${fx.rp(Math.abs(changeVal))} (Hutang)`;
+    }
+    if (changeBox) {
+      changeBox.className = 'change-display-row change-insufficient';
+    }
+    const textEl = btnCheckout?.querySelector('.checkout-btn-text');
+    if (textEl) textEl.textContent = 'Catat Hutang & Cetak Struk';
+  } else {
+    if (changeText) {
+      changeText.textContent = changeVal === 0 ? 'Rp 0 (Pas)' : fx.rp(changeVal);
+    }
+    if (changeBox) {
+      changeBox.className = 'change-display-row change-sufficient';
+    }
+    const textEl = btnCheckout?.querySelector('.checkout-btn-text');
+    if (textEl) textEl.textContent = 'Bayar & Cetak Struk';
+  }
+};
+
+async function submitPosTransaction(pay, paymentStatus, customerName) {
+  const transactionData = {
+    role_executed: currentRole,
+    cashier_name: currentUser ? currentUser.name : 'Staff',
+    cashier_username: currentUser ? currentUser.username : (currentRole === 'owner' ? 'owner' : 'staff'),
+    customer_name: customerName || null,
+    amount_paid: pay,
+    payment_method: 'cash',
+    payment_status: paymentStatus,
+    items: cart.map(c => ({
+      itemId: c.itemId,
+      qty: c.qty,
+      priceType: c.priceType
+    }))
+  };
+
+  const btnCheckout = document.getElementById('btn-checkout');
+  if (btnCheckout) {
+    btnCheckout.disabled = true;
+    btnCheckout.innerHTML = `
+      <span class="checkout-btn-icon">⏳</span>
+      <span class="checkout-btn-text">Memproses Transaksi...</span>
+    `;
+  }
+
+  try {
+    const res = await dbService.processTransaction(transactionData);
+    renderReceipt(res);
+
+    cart = [];
+    setDefaultPosPriceType('retail');
+    const payInput = document.getElementById('payment-received');
+    if (payInput) payInput.value = '';
+    updateCartUI();
+    resetCheckoutButton();
+    loadCatalog();
+    refreshDebtBadge();
+
+    if (paymentStatus === 'belum_lunas') {
+      fx.toast(`Transaksi ${res.doc_number} dicatat sebagai Hutang (${fx.rp(res.total_price - res.amount_paid)})`);
+    }
+
+    setTimeout(() => {
+      window.print();
+    }, 100);
+  } catch (err) {
+    alert('Gagal memproses transaksi: ' + err.message);
+    resetCheckoutButton();
+  }
+}
+
+handleCheckout = async function () {
+  const total = getCartGrandTotal();
+  if (total <= 0 || !cart || cart.length === 0) return;
+
+  const pay = parseInt((document.getElementById('payment-received')?.value || '').replace(/\D/g, ''), 10) || 0;
+
+  if (pay < total) {
+    const remaining = total - pay;
+    pendingDebtCheckout = { total, pay, remaining };
+    document.getElementById('debt-conf-total').textContent = fx.rp(total);
+    document.getElementById('debt-conf-paid').textContent = fx.rp(pay);
+    document.getElementById('debt-conf-remaining').textContent = fx.rp(remaining);
+    const custInput = document.getElementById('debt-conf-customer');
+    if (custInput) custInput.value = activeDraft?.note || '';
+    document.getElementById('modal-confirm-debt')?.classList.remove('hidden');
+    if (custInput) setTimeout(() => custInput.focus(), 50);
+    return;
+  }
+
+  if (!confirm('Apakah Anda yakin ingin memproses transaksi pembelian ini?')) return;
+  await submitPosTransaction(pay, 'lunas', null);
+};
+
+// =================================================================
+// 3C. OUTSTANDING TRANSAKSI (HUTANG) VIEW & PEMBAYARAN
+// =================================================================
+let currentDebtsList = [];
+let currentPayDebtTrx = null;
+
+async function refreshDebtBadge() {
+  const badge = document.getElementById('sidebar-debt-badge');
+  if (!badge || !currentUser) return;
+  try {
+    const rows = await dbService.getDebts('belum_lunas');
+    badge.textContent = rows.length;
+    badge.classList.toggle('hidden', rows.length === 0);
+  } catch (e) {}
+}
+
+async function loadDebtsView() {
+  const tbody = document.getElementById('debts-table-body');
+  const statusFilter = document.getElementById('debt-filter-status')?.value || 'belum_lunas';
+  if (tbody) tbody.innerHTML = '<tr><td colspan="9" class="empty-state-cell">Memuat daftar hutang...</td></tr>';
+
+  try {
+    currentDebtsList = await dbService.getDebts(statusFilter);
+    renderDebtsTable();
+    refreshDebtBadge();
+  } catch (err) {
+    if (tbody) tbody.innerHTML = `<tr><td colspan="9" class="empty-state-cell" style="color:var(--danger)">Gagal memuat: ${fx.esc(err.message)}</td></tr>`;
+  }
+}
+
+function getFilteredDebts() {
+  const q = (document.getElementById('debt-filter-search')?.value || '').trim().toLowerCase();
+  if (!q) return currentDebtsList;
+  return currentDebtsList.filter(t => {
+    const inDoc = (t.doc_number || '').toLowerCase().includes(q);
+    const inCust = (t.customer_name || '').toLowerCase().includes(q);
+    const inCashier = (t.cashier_name || '').toLowerCase().includes(q) || (t.cashier_username || '').toLowerCase().includes(q);
+    return inDoc || inCust || inCashier;
+  });
+}
+
+function renderDebtsTable() {
+  const tbody = document.getElementById('debts-table-body');
+  if (!tbody) return;
+  const list = getFilteredDebts();
+
+  const belumLunas = list.filter(t => t.payment_status === 'belum_lunas');
+  const totalRem = belumLunas.reduce((s, t) => s + Math.max(0, t.total_price - t.amount_paid), 0);
+  const elC = document.getElementById('debt-summary-count'); if (elC) elC.textContent = belumLunas.length;
+  const elR = document.getElementById('debt-summary-remaining'); if (elR) elR.textContent = fx.rp(totalRem);
+
+  tbody.innerHTML = '';
+  if (list.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="9" class="empty-state-cell">Tidak ada data transaksi hutang.</td></tr>';
+    return;
+  }
+
+  list.forEach(t => {
+    const rem = Math.max(0, (t.total_price || 0) - (t.amount_paid || 0));
+    const isLunas = t.payment_status === 'lunas';
+    const statusBadge = isLunas
+      ? '<span class="badge-status success">Lunas</span>'
+      : '<span class="badge-status warning">Belum Lunas</span>';
+
+    const payBtn = isLunas
+      ? `<button type="button" class="btn btn-outline btn-sm" onclick="openPayDebtModal('${t.id}')" style="font-size:0.75rem; padding:4px 8px;">📜 Riwayat</button>`
+      : `<button type="button" class="btn btn-primary btn-sm" onclick="openPayDebtModal('${t.id}')" style="font-size:0.75rem; padding:4px 10px; font-weight:700;">💰 Terima Bayar</button>`;
+
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><code>${t.doc_number}</code></td>
+      <td><span class="muted" style="font-size:0.84rem;">${fx.fmtDateTime(t.date)}</span></td>
+      <td><strong>${fx.esc(t.customer_name || '-')}</strong></td>
+      <td>${fx.esc(fx.cleanCashier(t.cashier_name, t.cashier_username))}</td>
+      <td style="text-align:right;">${fx.rp(t.total_price)}</td>
+      <td style="text-align:right; color:#059669;">${fx.rp(t.amount_paid)}</td>
+      <td style="text-align:right;"><strong style="color:${rem > 0 ? '#d97706' : '#059669'};">${fx.rp(rem)}</strong></td>
+      <td style="text-align:center;">${statusBadge}</td>
+      <td style="text-align:center;">
+        <div style="display:flex; gap:5px; justify-content:center; flex-wrap:wrap;">
+          ${payBtn}
+          <button type="button" class="btn-reprint-row" onclick="reprintReceipt('${t.id}')" title="Cetak struk">🖨️</button>
+        </div>
+      </td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+window.openPayDebtModal = function (trxId) {
+  const t = currentDebtsList.find(x => String(x.id) === String(trxId));
+  if (!t) return;
+  currentPayDebtTrx = t;
+
+  const rem = Math.max(0, (t.total_price || 0) - (t.amount_paid || 0));
+  const isLunas = t.payment_status === 'lunas' || rem <= 0;
+
+  document.getElementById('pay-debt-trx-id').value = t.id;
+  document.getElementById('pay-debt-title').textContent = isLunas ? 'Riwayat Pembayaran Hutang' : 'Terima Pembayaran Hutang';
+  document.getElementById('pay-debt-subtitle').textContent = `No. Nota: ${t.doc_number} · ${fx.fmtDateTime(t.date)}`;
+  document.getElementById('pay-debt-customer').textContent = t.customer_name || '-';
+  document.getElementById('pay-debt-total').textContent = fx.rp(t.total_price);
+  document.getElementById('pay-debt-paid').textContent = fx.rp(t.amount_paid);
+  document.getElementById('pay-debt-remaining').textContent = fx.rp(rem);
+
+  const inputSection = document.getElementById('pay-debt-input-section');
+  const submitBtn = document.getElementById('btn-submit-pay-debt');
+  if (inputSection) inputSection.classList.toggle('hidden', isLunas);
+  if (submitBtn) submitBtn.classList.toggle('hidden', isLunas);
+
+  const amtEl = document.getElementById('pay-debt-amount');
+  const noteEl = document.getElementById('pay-debt-note');
+  if (amtEl) amtEl.value = '';
+  if (noteEl) noteEl.value = '';
+
+  const histEl = document.getElementById('pay-debt-history-list');
+  if (histEl) {
+    const pays = t.payments || [];
+    if (pays.length === 0) {
+      histEl.innerHTML = '<div class="muted" style="font-size:0.82rem; padding:8px 0;">Belum ada pembayaran cicilan/pelunasan.</div>';
+    } else {
+      histEl.innerHTML = pays.map(p => `
+        <div class="debt-history-item">
+          <div>
+            <code>${fx.esc(p.doc_number)}</code>
+            <span class="muted" style="font-size:0.76rem; margin-left:6px;">${fx.fmtDateTime(p.payment_date)}</span>
+            <div style="font-size:0.78rem; color:var(--text-muted);">Kasir: ${fx.esc(p.cashier_name || p.cashier_username)}${p.note ? ' · ' + fx.esc(p.note) : ''}</div>
+          </div>
+          <strong style="color:#059669;">+${fx.rp(p.amount)}</strong>
+        </div>
+      `).join('');
+    }
+  }
+
+  document.getElementById('modal-pay-debt')?.classList.remove('hidden');
+  if (!isLunas && amtEl) setTimeout(() => amtEl.focus(), 50);
+};
+
+async function handlePayDebtSubmit(e) {
+  e.preventDefault();
+  if (!currentPayDebtTrx) return;
+
+  const amtEl = document.getElementById('pay-debt-amount');
+  const amount = parseInt((amtEl?.value || '').replace(/\D/g, ''), 10) || 0;
+  const rem = Math.max(0, currentPayDebtTrx.total_price - currentPayDebtTrx.amount_paid);
+
+  if (amount <= 0) {
+    fx.toast('Masukkan nominal pembayaran lebih dari Rp 0', 'error');
+    return;
+  }
+  if (amount > rem) {
+    fx.toast(`Nominal melebihi sisa hutang (${fx.rp(rem)})`, 'error');
+    return;
+  }
+
+  const note = document.getElementById('pay-debt-note')?.value.trim() || '';
+  const submitBtn = document.getElementById('btn-submit-pay-debt');
+  if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Menyimpan...'; }
+
+  try {
+    const res = await dbService.payDebt(currentPayDebtTrx.id, {
+      amount,
+      cashier_username: currentUser ? currentUser.username : currentRole,
+      cashier_name: currentUser ? currentUser.name : currentRole,
+      note
+    });
+    fx.toast(res.message || 'Pembayaran berhasil dicatat!');
+    document.getElementById('modal-pay-debt')?.classList.add('hidden');
+    await loadDebtsView();
+  } catch (err) {
+    fx.toast(err.message, 'error');
+  } finally {
+    if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = '💾 Simpan Pembayaran'; }
+  }
+}
+
+function exportDebtsReport() {
+  const list = getFilteredDebts();
+  const rows = list.map(t => ({
+    'No. Nota': t.doc_number,
+    'Tanggal': fx.fmtDateTime(t.date),
+    'Pelanggan': t.customer_name || '-',
+    'Kasir': fx.cleanCashier(t.cashier_name, t.cashier_username),
+    'Total Belanja': t.total_price,
+    'Sudah Dibayar': t.amount_paid,
+    'Sisa Hutang': Math.max(0, t.total_price - t.amount_paid),
+    'Status': fx.statusLabel(t)
+  }));
+  exportToExcel(`Daftar_Hutang_${fx.dateKey(new Date())}`, [{ name: 'Outstanding Hutang', rows }]);
+}
 
 // =================================================================
 // 4. LAPORAN: FILTER + EXPORT EXCEL
@@ -539,18 +886,17 @@ loadSalesReport = async function () {
 
 function getFilteredSalesTransactions() {
   if (!currentSalesData) return [];
-  const method = document.getElementById('sales-filter-method')?.value || '';
   const status = document.getElementById('sales-filter-status')?.value || '';
   const cashier = document.getElementById('sales-filter-cashier')?.value || '';
   const q = (document.getElementById('sales-filter-search')?.value || '').trim().toLowerCase();
   return currentSalesData.transactions.filter(t => {
-    if (method && t.payment_method !== method) return false;
     if (status && t.payment_status !== status) return false;
     if (cashier && t.cashier_username !== cashier) return false;
     if (q) {
       const inDoc = (t.doc_number || '').toLowerCase().includes(q);
+      const inCust = (t.customer_name || '').toLowerCase().includes(q);
       const inItems = (t.items || []).some(it => (it.name || '').toLowerCase().includes(q) || (it.code || '').toLowerCase().includes(q));
-      if (!inDoc && !inItems) return false;
+      if (!inDoc && !inCust && !inItems) return false;
     }
     return true;
   });
@@ -560,17 +906,47 @@ function renderSalesReportTable() {
   const tbody = document.getElementById('rep-sales-table-body');
   const list = getFilteredSalesTransactions();
 
-  let count = 0, omset = 0, qris = 0, cash = 0;
+  let count = 0, omset = 0, piutang = 0, piutangCount = 0;
   list.forEach(t => {
     if (t.payment_status === 'lunas') {
       count++; omset += t.total_price;
-      if (t.payment_method === 'qris') qris += t.total_price; else cash += t.total_price;
+    } else if (t.payment_status === 'belum_lunas') {
+      piutangCount++;
+      piutang += Math.max(0, t.total_price - t.amount_paid);
     }
   });
+  const debtPayments = currentSalesData?.debt_payments || [];
+  const totalDebtPaid = debtPayments.reduce((s, dp) => s + (dp.amount || 0), 0);
+
   document.getElementById('rep-sales-count').textContent = count;
   document.getElementById('rep-sales-omset').textContent = fx.rp(omset);
-  const eq = document.getElementById('rep-qris-omset'); if (eq) eq.textContent = fx.rp(qris);
-  const ec = document.getElementById('rep-cash-omset'); if (ec) ec.textContent = fx.rp(cash);
+  const ep = document.getElementById('rep-sales-piutang'); if (ep) ep.textContent = fx.rp(piutang);
+  const epc = document.getElementById('rep-sales-piutang-count'); if (epc) epc.textContent = piutangCount;
+  const edp = document.getElementById('rep-sales-debt-paid'); if (edp) edp.textContent = fx.rp(totalDebtPaid);
+
+  // Render section penerimaan pembayaran hutang periode ini
+  const dpSec = document.getElementById('rep-debt-payments-section');
+  const dpBody = document.getElementById('rep-debt-payments-body');
+  const dpBadge = document.getElementById('rep-debt-payments-total-badge');
+  if (dpSec && dpBody) {
+    if (debtPayments.length === 0) {
+      dpSec.classList.add('hidden');
+    } else {
+      dpSec.classList.remove('hidden');
+      if (dpBadge) dpBadge.textContent = `Total: ${fx.rp(totalDebtPaid)}`;
+      dpBody.innerHTML = debtPayments.map(dp => `
+        <tr>
+          <td><code>${fx.esc(dp.doc_number)}</code></td>
+          <td><span class="muted" style="font-size:0.84rem;">${fx.fmtDateTime(dp.payment_date)}</span></td>
+          <td><code>${fx.esc(dp.trx_doc_number)}</code></td>
+          <td>${fx.esc(dp.customer_name || '-')}</td>
+          <td>${fx.esc(dp.cashier_name || dp.cashier_username)}</td>
+          <td>${fx.esc(dp.note || '-')}</td>
+          <td style="text-align:right;"><strong style="color:#059669;">${fx.rp(dp.amount)}</strong></td>
+        </tr>
+      `).join('');
+    }
+  }
 
   tbody.innerHTML = '';
   if (list.length === 0) {
@@ -584,27 +960,22 @@ function renderSalesReportTable() {
       `<span class="report-item-pill"><span class="item-qty">${it.qty}x</span> ${fx.esc(it.name)} <span class="muted">@${fx.rp(it.price)}</span></span>`
     ).join('') + '</div>';
 
-    const methodBadge = t.payment_method === 'qris'
-      ? '<span class="method-pill qris"><span class="dot"></span> QRIS</span>'
-      : '<span class="method-pill cash"><span class="dot"></span> Tunai</span>';
+    const methodBadge = '<span class="method-pill cash"><span class="dot"></span> Tunai</span>';
+    const rem = Math.max(0, (t.total_price || 0) - (t.amount_paid || 0));
 
     let statusBadge = t.payment_status === 'batal' ? '<span class="badge-status danger">Dibatalkan</span>'
       : t.payment_status === 'lunas' ? '<span class="badge-status success">Lunas</span>'
+      : t.payment_status === 'belum_lunas' ? `<span class="badge-status warning">Belum Lunas</span><div style="font-size:0.72rem; color:#b45309; margin-top:2px;">Sisa: ${fx.rp(rem)}</div>`
       : '<span class="badge-status warning">Pending</span>';
     if (t.cancel_status === 'pending') statusBadge += '<div style="margin-top:4px;"><span class="badge-status warning" style="font-size:0.7rem;">Minta Batal</span></div>';
 
     let actionBtn = '<span class="muted">-</span>';
-    if (t.payment_status === 'pending') {
-      actionBtn = `<div style="display:flex; gap:4px; justify-content:center; flex-wrap:wrap;">
-        <button type="button" class="btn btn-success btn-sm" onclick="confirmReportPayment('${t.id}')" style="font-size:0.75rem; padding: 4px 8px; font-weight:bold;">Lunas</button>
-        <button type="button" class="btn btn-danger btn-sm" onclick="cancelReportPayment('${t.id}')" style="font-size:0.75rem; padding: 4px 8px; font-weight:bold;">Batal</button>
-      </div>`;
-    } else if (t.payment_status === 'lunas') {
+    if (t.payment_status === 'lunas' || t.payment_status === 'belum_lunas') {
       actionBtn = `<button type="button" class="btn-reprint-row" onclick="reprintReceipt('${t.id}')" title="Cetak ulang struk">🖨️ Cetak Ulang</button>`;
     }
 
     tr.innerHTML = `
-      <td><code>${t.doc_number}</code></td>
+      <td><code>${t.doc_number}</code>${t.customer_name ? `<div style="font-size:0.74rem; color:var(--text-muted); margin-top:2px;">👤 ${fx.esc(t.customer_name)}</div>` : ''}</td>
       <td><span class="muted" style="font-size:0.85rem;">${fx.fmtDateTime(t.date)}</span></td>
       <td>
         <span class="role-badge ${t.role_executed}">${t.role_executed === 'owner' ? 'Owner' : 'Staff'}</span>
@@ -621,16 +992,19 @@ function renderSalesReportTable() {
 
 function exportSalesReport() {
   const list = getFilteredSalesTransactions();
+  const debtPayments = currentSalesData?.debt_payments || [];
   const header = list.map(t => ({
     'No. Dokumen': t.doc_number,
     'Tanggal': fx.fmtDateTime(t.date),
+    'Pelanggan': t.customer_name || '-',
     'Kasir': fx.cleanCashier(t.cashier_name, t.cashier_username),
     'Username': t.cashier_username,
-    'Metode': t.payment_method === 'qris' ? 'QRIS' : 'Tunai',
+    'Metode': 'Tunai',
     'Status': fx.statusLabel(t),
     'Jumlah Item': (t.items || []).reduce((s, i) => s + i.qty, 0),
     'Total': t.total_price,
     'Dibayar': t.amount_paid,
+    'Sisa Hutang': t.payment_status === 'belum_lunas' ? Math.max(0, t.total_price - t.amount_paid) : 0,
     'Kembalian': t.change_due
   }));
   const detail = [];
@@ -646,20 +1020,33 @@ function exportSalesReport() {
     'Subtotal': it.subtotal,
     'Status': fx.statusLabel(t)
   })));
+  const payRows = debtPayments.map(dp => ({
+    'No. Pembayaran': dp.doc_number,
+    'Tanggal Bayar': fx.fmtDateTime(dp.payment_date),
+    'No. Nota Hutang': dp.trx_doc_number,
+    'Pelanggan': dp.customer_name || '-',
+    'Kasir Penerima': dp.cashier_name || dp.cashier_username,
+    'Catatan': dp.note || '-',
+    'Nominal Bayar': dp.amount
+  }));
   const lunas = list.filter(t => t.payment_status === 'lunas');
+  const belumLunas = list.filter(t => t.payment_status === 'belum_lunas');
   const summary = [
     { 'Keterangan': 'Periode', 'Nilai': currentSalesData?.label || '' },
     { 'Keterangan': 'Jumlah Transaksi (semua status)', 'Nilai': list.length },
     { 'Keterangan': 'Transaksi Lunas', 'Nilai': lunas.length },
     { 'Keterangan': 'Total Omset (Lunas)', 'Nilai': lunas.reduce((s, t) => s + t.total_price, 0) },
-    { 'Keterangan': 'Omset Tunai', 'Nilai': lunas.filter(t => t.payment_method !== 'qris').reduce((s, t) => s + t.total_price, 0) },
-    { 'Keterangan': 'Omset QRIS', 'Nilai': lunas.filter(t => t.payment_method === 'qris').reduce((s, t) => s + t.total_price, 0) }
+    { 'Keterangan': 'Transaksi Belum Lunas (Hutang)', 'Nilai': belumLunas.length },
+    { 'Keterangan': 'Total Sisa Hutang (Piutang)', 'Nilai': belumLunas.reduce((s, t) => s + Math.max(0, t.total_price - t.amount_paid), 0) },
+    { 'Keterangan': 'Penerimaan Pembayaran Hutang', 'Nilai': debtPayments.reduce((s, dp) => s + (dp.amount || 0), 0) }
   ];
-  exportToExcel(`Laporan_Penjualan_${currentSalesData?.label || fx.dateKey(new Date())}`, [
-    { name: 'Ringkasan', rows: header.length ? summary : [] },
+  const sheets = [
+    { name: 'Ringkasan', rows: (header.length || payRows.length) ? summary : [] },
     { name: 'Transaksi', rows: header },
     { name: 'Detail Item', rows: detail }
-  ]);
+  ];
+  if (payRows.length) sheets.push({ name: 'Pembayaran Hutang', rows: payRows });
+  exportToExcel(`Laporan_Penjualan_${currentSalesData?.label || fx.dateKey(new Date())}`, sheets);
 }
 
 // ---------- 4b. Mutasi Stok ----------
@@ -868,10 +1255,8 @@ loadStaffReports = async function () {
 };
 
 function getFilteredStaffTransactions() {
-  const method = document.getElementById('staff-filter-method')?.value || '';
   const status = document.getElementById('staff-filter-status')?.value || '';
-  return currentStaffTransactions.filter(t =>
-    (!method || t.payment_method === method) && (!status || t.payment_status === status));
+  return currentStaffTransactions.filter(t => (!status || t.payment_status === status));
 }
 
 function renderStaffReportTable() {
@@ -892,20 +1277,19 @@ function renderStaffReportTable() {
     const itemsStr = '<div class="report-item-list-inline">' + (t.items || []).map(it =>
       `<span class="report-item-pill"><span class="item-qty">${it.qty}x</span> ${fx.esc(it.name)}</span>`).join('') + '</div>';
     const time = new Date(t.date).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    const rem = Math.max(0, (t.total_price || 0) - (t.amount_paid || 0));
 
     let statusBadge;
     if (t.cancel_status === 'approved') statusBadge = '<span class="badge-status danger">Disetujui Batal</span>';
     else if (t.cancel_status === 'rejected') statusBadge = '<span class="badge-status warning">Ditolak Batal</span>';
     else if (t.cancel_status === 'pending') statusBadge = '<span class="badge-status warning">Menunggu Approval</span>';
     else statusBadge = t.payment_status === 'lunas' ? '<span class="badge-status success">Lunas</span>'
-      : t.payment_status === 'pending' ? '<span class="badge-status warning">Pending</span>'
+      : t.payment_status === 'belum_lunas' ? `<span class="badge-status warning">Belum Lunas</span><div style="font-size:0.72rem; color:#b45309; margin-top:2px;">Sisa: ${fx.rp(rem)}</div>`
       : '<span class="badge-status danger">Batal</span>';
 
-    const methodBadge = t.payment_method === 'qris'
-      ? '<span class="method-pill qris"><span class="dot"></span> QRIS</span>'
-      : '<span class="method-pill cash"><span class="dot"></span> Tunai</span>';
+    const methodBadge = '<span class="method-pill cash"><span class="dot"></span> Tunai</span>';
 
-    const reprintBtn = t.payment_status === 'lunas'
+    const reprintBtn = (t.payment_status === 'lunas' || t.payment_status === 'belum_lunas')
       ? `<button type="button" class="btn-reprint-row" onclick="reprintReceipt('${t.id}')" title="Cetak ulang struk">🖨️ Cetak Ulang</button>` : '';
     let cancelBtn = '';
     if (t.cancel_status === 'pending') cancelBtn = '<span class="badge-status warning" style="font-size:0.75rem;">Menunggu Approval</span>';
@@ -913,7 +1297,7 @@ function renderStaffReportTable() {
       cancelBtn = `<button class="btn btn-danger btn-sm" onclick="requestCancelTransaction('${t.id}')" style="padding: 4px 10px; font-size:0.78rem; font-weight:600;">Minta Batal</button>`;
 
     tr.innerHTML = `
-      <td><code>${t.doc_number}</code></td>
+      <td><code>${t.doc_number}</code>${t.customer_name ? `<div style="font-size:0.74rem; color:var(--text-muted); margin-top:2px;">👤 ${fx.esc(t.customer_name)}</div>` : ''}</td>
       <td><span class="muted" style="font-size:0.85rem;">${time}</span></td>
       <td>${itemsStr}</td>
       <td style="text-align:center;">${methodBadge}</td>
@@ -928,9 +1312,12 @@ function exportStaffReport() {
   const list = getFilteredStaffTransactions();
   const header = list.map(t => ({
     'No. Transaksi': t.doc_number, 'Waktu': fx.fmtDateTime(t.date),
+    'Pelanggan': t.customer_name || '-',
     'Kasir': fx.cleanCashier(t.cashier_name, t.cashier_username),
-    'Metode': t.payment_method === 'qris' ? 'QRIS' : 'Tunai', 'Status': fx.statusLabel(t),
-    'Total': t.total_price
+    'Metode': 'Tunai', 'Status': fx.statusLabel(t),
+    'Total': t.total_price,
+    'Dibayar': t.amount_paid,
+    'Sisa Hutang': t.payment_status === 'belum_lunas' ? Math.max(0, t.total_price - t.amount_paid) : 0
   }));
   const detail = [];
   list.forEach(t => (t.items || []).forEach(it => detail.push({
@@ -954,6 +1341,62 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   updateReprintButton();
 
+  // 1b. Rebind btn-checkout to our handleCheckout (supports hutang)
+  const oldCheckout = document.getElementById('btn-checkout');
+  if (oldCheckout) {
+    const newCheckout = oldCheckout.cloneNode(true);
+    oldCheckout.replaceWith(newCheckout);
+    newCheckout.addEventListener('click', handleCheckout);
+  }
+
+  // 1c. Debt confirmation modal
+  const closeDebtConf = () => { document.getElementById('modal-confirm-debt')?.classList.add('hidden'); pendingDebtCheckout = null; };
+  on('btn-close-confirm-debt', 'click', closeDebtConf);
+  on('btn-cancel-confirm-debt', 'click', closeDebtConf);
+  on('btn-proceed-confirm-debt', 'click', async () => {
+    if (!pendingDebtCheckout) return;
+    const { pay } = pendingDebtCheckout;
+    const customerName = document.getElementById('debt-conf-customer')?.value.trim() || '';
+    closeDebtConf();
+    await submitPosTransaction(pay, 'belum_lunas', customerName);
+  });
+
+  // 1d. Debts view & pay modal
+  on('debt-filter-status', 'change', loadDebtsView);
+  on('debt-filter-search', 'input', renderDebtsTable);
+  on('btn-refresh-debts', 'click', loadDebtsView);
+  on('btn-export-debts', 'click', exportDebtsReport);
+
+  const closePayDebt = () => document.getElementById('modal-pay-debt')?.classList.add('hidden');
+  on('btn-close-pay-debt', 'click', closePayDebt);
+  on('btn-cancel-pay-debt', 'click', closePayDebt);
+  on('form-pay-debt', 'submit', handlePayDebtSubmit);
+
+  const payDebtAmtEl = document.getElementById('pay-debt-amount');
+  if (payDebtAmtEl) {
+    payDebtAmtEl.addEventListener('input', (e) => {
+      const raw = e.target.value.replace(/\D/g, '');
+      e.target.value = raw ? parseInt(raw, 10).toLocaleString('id-ID') : '';
+    });
+  }
+  document.querySelectorAll('.debt-quick-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (!payDebtAmtEl || !currentPayDebtTrx) return;
+      const val = parseInt(btn.dataset.value, 10) || 0;
+      const cur = parseInt(payDebtAmtEl.value.replace(/\D/g, ''), 10) || 0;
+      const rem = Math.max(0, currentPayDebtTrx.total_price - currentPayDebtTrx.amount_paid);
+      const next = Math.min(rem, cur + val);
+      payDebtAmtEl.value = next.toLocaleString('id-ID');
+      payDebtAmtEl.focus();
+    });
+  });
+  on('btn-debt-pay-full', 'click', () => {
+    if (!payDebtAmtEl || !currentPayDebtTrx) return;
+    const rem = Math.max(0, currentPayDebtTrx.total_price - currentPayDebtTrx.amount_paid);
+    payDebtAmtEl.value = rem.toLocaleString('id-ID');
+    payDebtAmtEl.focus();
+  });
+
   // 2. Adjust combobox
   setupAdjustCombobox();
 
@@ -972,7 +1415,7 @@ document.addEventListener('DOMContentLoaded', () => {
       document.getElementById('sales-report-date-monthly').classList.toggle('hidden', e.target.value !== 'monthly');
     }, 0);
   });
-  ['sales-filter-method', 'sales-filter-status', 'sales-filter-cashier'].forEach(id => on(id, 'change', renderSalesReportTable));
+  ['sales-filter-status', 'sales-filter-cashier'].forEach(id => on(id, 'change', renderSalesReportTable));
   on('sales-filter-search', 'input', renderSalesReportTable);
   on('btn-export-sales', 'click', exportSalesReport);
 
@@ -1000,10 +1443,9 @@ document.addEventListener('DOMContentLoaded', () => {
   on('btn-export-stockcard', 'click', exportStockCardReport);
 
   // 4e. Staff
-  on('staff-filter-method', 'change', renderStaffReportTable);
   on('staff-filter-status', 'change', renderStaffReportTable);
   on('btn-export-staff', 'click', exportStaffReport);
 
-  // Jika sesi sudah login (auto-login), muat badge draft
-  setTimeout(refreshDraftCount, 1500);
+  // Jika sesi sudah login (auto-login), muat badge draft & hutang
+  setTimeout(() => { refreshDraftCount(); refreshDebtBadge(); }, 1500);
 });

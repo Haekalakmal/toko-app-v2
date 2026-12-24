@@ -63,6 +63,10 @@
         <button class="nav-item active" data-target="view-pos" data-tooltip="Kasir">
           <span class="nav-icon">💻</span> <span class="nav-text">Kasir</span>
         </button>
+        <button class="nav-item" data-target="view-debts" data-tooltip="Outstanding / Hutang">
+          <span class="nav-icon">💳</span> <span class="nav-text">Daftar Hutang</span>
+          <span id="sidebar-debt-badge" class="nav-badge hidden">0</span>
+        </button>
         <!-- Khusus Owner -->
         <!-- Master Data Group -->
         <div class="nav-group-label owner-only hidden"><span class="nav-text">Master Data</span></div>
@@ -74,9 +78,6 @@
         </button>
         <button class="nav-item owner-only hidden" data-target="view-master-produk" data-tooltip="Master Produk">
           <span class="nav-icon">📦</span> <span class="nav-text">Produk</span>
-        </button>
-        <button class="nav-item owner-only hidden" data-target="view-master-qris" data-tooltip="Master QRIS">
-          <span class="nav-icon">📱</span> <span class="nav-text">Master QRIS</span>
         </button>
         <!-- Operasional Group -->
         <div class="nav-group-label owner-only hidden"><span class="nav-text">Operasional</span></div>
@@ -222,22 +223,16 @@
               <div class="payment-methods-section">
                 <label class="methods-section-heading">METODE PEMBAYARAN</label>
                 
-                <div class="payment-methods-grid">
+                <div class="payment-methods-grid" style="grid-template-columns: 1fr;">
                   <!-- Tunai -->
                   <button type="button" class="btn-payment-method active" data-method="cash">
                     <span class="method-icon">💵</span>
                     <span class="method-name">Tunai</span>
                   </button>
-                  <!-- QRIS -->
-                  <button type="button" class="btn-payment-method" data-method="qris" id="btn-method-qris">
-                    <span class="method-icon">🔲</span>
-                    <span class="method-name">Pembayaran QRIS</span>
-                  </button>
                 </div>
-                <!-- Hidden radios for backward compatibility with existing form logic -->
+                <!-- Hidden radio for backward compatibility -->
                 <div style="display:none;">
                   <input type="radio" name="pos-payment-method" value="cash" checked id="radio-method-cash">
-                  <input type="radio" name="pos-payment-method" value="qris" id="radio-method-qris">
                 </div>
               </div>
 
@@ -259,17 +254,6 @@
                   <div class="change-display-row" id="change-info-box">
                     <span class="change-title">Kembalian:</span>
                     <strong id="payment-change" class="change-amount">Rp 0</strong>
-                  </div>
-                </div>
-
-                <!-- QRIS DINAMIS BANNER -->
-                <div id="qris-payment-form" class="qris-details-form hidden">
-                  <div class="qris-ready-banner">
-                    <span class="qris-banner-icon">📱</span>
-                    <div>
-                      <h4 class="qris-banner-title">Pembayaran QRIS Dinamis</h4>
-                      <p class="qris-banner-desc">QRIS otomatis dibuat pas sesuai total tagihan saat tombol "Bayar & Cetak Struk" ditekan.</p>
-                    </div>
                   </div>
                 </div>
               </div>
@@ -494,15 +478,10 @@
             </div>
             <!-- Filter lanjutan penjualan -->
             <div class="report-adv-filters">
-              <select id="sales-filter-method" class="form-select-sm">
-                <option value="">Semua Metode</option>
-                <option value="cash">Tunai</option>
-                <option value="qris">QRIS</option>
-              </select>
               <select id="sales-filter-status" class="form-select-sm">
                 <option value="">Semua Status</option>
                 <option value="lunas">Lunas</option>
-                <option value="pending">Pending</option>
+                <option value="belum_lunas">Belum Lunas (Hutang)</option>
                 <option value="batal">Dibatalkan</option>
               </select>
               <select id="sales-filter-cashier" class="form-select-sm">
@@ -510,7 +489,7 @@
               </select>
               <div class="adv-search-wrap">
                 <span>🔍</span>
-                <input type="text" id="sales-filter-search" placeholder="Cari no. dokumen / nama barang..." autocomplete="off">
+                <input type="text" id="sales-filter-search" placeholder="Cari no. dokumen / pelanggan / barang..." autocomplete="off">
               </div>
               <button type="button" id="btn-export-sales" class="btn-export-excel">📥 Export Excel</button>
             </div>
@@ -521,7 +500,7 @@
             <div class="summary-card card-metric-trx">
               <div class="metric-icon-wrap icon-blue">🧾</div>
               <div class="metric-content">
-                <h3>Total Transaksi</h3>
+                <h3>Total Transaksi Lunas</h3>
                 <span id="rep-sales-count" class="summary-val">0</span>
                 <p class="metric-note">Transaksi berhasil (Lunas)</p>
               </div>
@@ -531,18 +510,18 @@
               <div class="metric-content">
                 <h3>Total Omset Penjualan</h3>
                 <span id="rep-sales-omset" class="summary-val text-success">Rp 0</span>
-                <p class="metric-note">Penerimaan kotor periode ini</p>
+                <p class="metric-note">Penerimaan transaksi lunas</p>
               </div>
             </div>
             <div class="summary-card card-metric-sub">
-              <div class="metric-icon-wrap icon-purple">📱</div>
+              <div class="metric-icon-wrap icon-purple">💳</div>
               <div class="metric-content">
-                <h3>Metode Pembayaran</h3>
-                <div id="rep-sales-methods-summary" class="methods-summary-pills">
-                  <span class="method-pill qris"><span class="dot"></span> QRIS: <strong id="rep-qris-omset">Rp 0</strong></span>
-                  <span class="method-pill cash"><span class="dot"></span> Tunai: <strong id="rep-cash-omset">Rp 0</strong></span>
+                <h3>Hutang & Pelunasan</h3>
+                <div class="methods-summary-pills">
+                  <span class="method-pill debt-pill">Piutang: <strong id="rep-sales-piutang">Rp 0</strong> (<span id="rep-sales-piutang-count">0</span>)</span>
+                  <span class="method-pill cash"><span class="dot"></span> Bayar Hutang: <strong id="rep-sales-debt-paid">Rp 0</strong></span>
                 </div>
-                <p class="metric-note">Distribusi omset per channel</p>
+                <p class="metric-note">Sisa hutang & penerimaan cicilan periode ini</p>
               </div>
             </div>
           </div>
@@ -556,15 +535,39 @@
                   <th style="width: 130px;">Kasir</th>
                   <th>Detail Item Terjual</th>
                   <th style="width: 110px; text-align: center;">Metode</th>
-                  <th style="width: 110px; text-align: center;">Status</th>
+                  <th style="width: 130px; text-align: center;">Status</th>
                   <th style="width: 130px; text-align: right;">Total Nilai</th>
-                  <th style="width: 100px; text-align: center;">Aksi</th>
+                  <th style="width: 110px; text-align: center;">Aksi</th>
                 </tr>
               </thead>
               <tbody id="rep-sales-table-body">
                 <!-- Baris dimuat via JS -->
               </tbody>
             </table>
+          </div>
+
+          <!-- Penerimaan Pembayaran Hutang pada Periode Ini -->
+          <div id="rep-debt-payments-section" class="rep-debt-payments-section hidden">
+            <div class="rep-debt-payments-header">
+              <h4>💳 Penerimaan Pembayaran Hutang pada Periode Ini</h4>
+              <span id="rep-debt-payments-total-badge" class="badge-status success">Total: Rp 0</span>
+            </div>
+            <div class="table-responsive report-table-wrap">
+              <table class="data-table modern-report-table">
+                <thead>
+                  <tr>
+                    <th style="width: 150px;">No. Pembayaran</th>
+                    <th style="width: 150px;">Tanggal Bayar</th>
+                    <th style="width: 140px;">No. Nota Hutang</th>
+                    <th>Pelanggan</th>
+                    <th>Kasir Penerima</th>
+                    <th>Catatan</th>
+                    <th style="width: 140px; text-align: right;">Nominal Bayar</th>
+                  </tr>
+                </thead>
+                <tbody id="rep-debt-payments-body"></tbody>
+              </table>
+            </div>
           </div>
         </div>
 
@@ -870,15 +873,10 @@
               </button>
             </div>
             <div class="report-adv-filters">
-              <select id="staff-filter-method" class="form-select-sm">
-                <option value="">Semua Metode</option>
-                <option value="cash">Tunai</option>
-                <option value="qris">QRIS</option>
-              </select>
               <select id="staff-filter-status" class="form-select-sm">
                 <option value="">Semua Status</option>
                 <option value="lunas">Lunas</option>
-                <option value="pending">Pending</option>
+                <option value="belum_lunas">Belum Lunas (Hutang)</option>
                 <option value="batal">Batal</option>
               </select>
               <button type="button" id="btn-export-staff" class="btn-export-excel">📥 Export Excel</button>
@@ -1429,130 +1427,77 @@
       </section>
 
       <!-- ============================================================ -->
-      <!-- VIEW: MASTER QRIS TOKO (Owner Only) -->
+      <!-- VIEW: OUTSTANDING TRANSAKSI / HUTANG (Staff & Owner) -->
       <!-- ============================================================ -->
-      <section id="view-master-qris" class="app-view hidden">
-        <div class="master-layout-page">
-          <!-- Page Header -->
-          <div class="master-page-header">
-            <div class="master-page-title-area">
-              <div class="master-page-icon-wrap">📱</div>
-              <div>
-                <h2 class="master-page-title">Master QRIS Toko</h2>
-                <p class="master-page-subtitle">Kelola satu kode QRIS resmi toko yang digunakan saat transaksi kasir</p>
+      <section id="view-debts" class="app-view hidden">
+        <div class="report-page-header">
+          <div class="report-header-title-wrap">
+            <div class="report-header-icon-box">💳</div>
+            <div>
+              <div class="report-title-row">
+                <h2 class="report-main-title">Outstanding Transaksi (Hutang)</h2>
+                <span class="report-badge-role">Kasir &amp; Owner</span>
               </div>
+              <p class="report-main-subtitle">Daftar transaksi belum lunas. Terima pembayaran sebagian (cicilan) atau pelunasan hutang.</p>
             </div>
-            <div style="display:flex; align-items:center; gap:8px;">
-              <span id="qris-active-status-badge" class="badge-stock badge-stock-ready">🟢 QRIS Aktif di Kasir</span>
+          </div>
+        </div>
+
+        <div class="card report-panel">
+          <div class="report-toolbar-card">
+            <div class="report-adv-filters" style="margin-top:0; padding-top:0; border-top:none;">
+              <select id="debt-filter-status" class="form-select-sm">
+                <option value="belum_lunas">Belum Lunas</option>
+                <option value="lunas">Sudah Lunas (Riwayat)</option>
+                <option value="all">Semua</option>
+              </select>
+              <div class="adv-search-wrap">
+                <span>🔍</span>
+                <input type="text" id="debt-filter-search" placeholder="Cari No. Nota, Nama Pelanggan, atau Kasir..." autocomplete="off">
+              </div>
+              <button type="button" id="btn-refresh-debts" class="btn btn-outline btn-sm">🔄 Segarkan</button>
+              <button type="button" id="btn-export-debts" class="btn-export-excel">📥 Export Excel</button>
             </div>
           </div>
 
-          <!-- Master QRIS Layout Grid -->
-          <div class="qris-master-grid">
-            <!-- Left Panel: Pengaturan & Upload QRIS -->
-            <div class="qris-card-setting">
-              <div class="card-header-styled">
-                <span class="card-header-icon">⚙️</span>
-                <div>
-                  <h3 class="card-header-title">Pengaturan QRIS Resmi Toko</h3>
-                  <p class="card-header-desc">Satu QRIS toko ini akan langsung ditampilkan saat kasir memilih pembayaran QRIS</p>
-                </div>
-              </div>
-
-              <form id="form-master-qris" style="margin-top:16px;">
-                <div class="form-group">
-                  <label for="input-qris-merchant-name">Nama Merchant / Toko <span class="required">*</span></label>
-                  <input type="text" id="input-qris-merchant-name" placeholder="Contoh: TOKO INAYAH" required autocomplete="off">
-                </div>
-
-                <div class="modal-two-col">
-                  <div class="form-group">
-                    <label for="input-qris-nmid">NMID (National Merchant ID) <span class="required">*</span></label>
-                    <input type="text" id="input-qris-nmid" placeholder="Contoh: ID1020025739371" required autocomplete="off">
-                  </div>
-                  <div class="form-group">
-                    <label for="input-qris-bank-name">Provider / Jaringan QRIS</label>
-                    <input type="text" id="input-qris-bank-name" placeholder="Contoh: GPN | BERSAMA" value="GPN | BERSAMA" autocomplete="off">
-                  </div>
-                </div>
-
-                <div class="form-group">
-                  <label for="input-qris-account-name">Nama Pemilik Akun / Rekening (Opsional)</label>
-                  <input type="text" id="input-qris-account-name" placeholder="Nama atas nama rekening/e-wallet..." autocomplete="off">
-                </div>
-
-                <!-- Upload Gambar QRIS -->
-                <div class="form-group">
-                  <label>Foto / Gambar Barcode QRIS Toko <span class="required">*</span></label>
-                  <div class="qris-upload-dropzone" id="qris-dropzone">
-                    <input type="file" id="input-qris-file" accept="image/*" style="display:none;">
-                    <div style="font-size:2rem; margin-bottom:6px;">🖼️</div>
-                    <div style="font-weight:600; color:var(--text-main); font-size:0.92rem;">Unggah Gambar / Barcode QRIS Toko</div>
-                    <p style="font-size:0.78rem; color:var(--text-muted); margin:4px 0 12px 0;">Format PNG, JPG, atau WebP (gambar QRIS resmi toko)</p>
-                    <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('input-qris-file').click()">
-                      📁 Pilih Berkas Gambar
-                    </button>
-                  </div>
-                </div>
-
-                <div class="form-group" style="margin-top:16px;">
-                  <label class="custom-checkbox-label" style="display:flex; align-items:center; gap:8px; cursor:pointer;">
-                    <input type="checkbox" id="input-qris-is-active" checked style="width:18px; height:18px;">
-                    <span style="font-weight:600; font-size:0.88rem;">Aktifkan Pembayaran QRIS di Kasir</span>
-                  </label>
-                  <p style="font-size:0.75rem; color:var(--text-muted); margin:4px 0 0 26px;">Jika dinonaktifkan, kasir tidak dapat memilih metode QRIS saat transaksi.</p>
-                </div>
-
-                <div style="display:flex; gap:10px; margin-top:24px; padding-top:16px; border-top:1px solid var(--border);">
-                  <button type="submit" id="btn-save-master-qris" class="btn btn-primary" style="flex:1; height:44px; font-weight:700; font-size:0.92rem;">
-                    💾 Simpan Pengaturan QRIS
-                  </button>
-                  <button type="button" id="btn-reset-master-qris-img" class="btn btn-outline" style="height:44px;" title="Kembalikan ke Gambar Bawaan">
-                    Reset
-                  </button>
-                </div>
-              </form>
-            </div>
-
-            <!-- Right Panel: Live Customer Preview -->
-            <div class="qris-card-preview">
-              <div class="card-header-styled">
-                <span class="card-header-icon">👁️</span>
-                <div>
-                  <h3 class="card-header-title">Pratinjau Layar Kasir</h3>
-                  <p class="card-header-desc">Simulasi tampilan QRIS yang akan dilihat kasir dan pelanggan saat membayar</p>
-                </div>
-              </div>
-
-              <div class="qris-phone-mockup custom-scrollbar">
-                <div class="qris-mockup-header">
-                  <span class="mockup-brand">📱 Pembayaran QRIS</span>
-                  <span class="mockup-doc">No Transaksi: <strong id="preview-mockup-doc">TK-TRX-2610260001</strong></span>
-                </div>
-
-                <!-- White QRIS Card Mockup -->
-                <div class="qris-card-box">
-                  <div class="qris-box-top">
-                    <strong class="qris-logo-text">QRIS</strong>
-                    <span class="qris-network-text" id="preview-mockup-network">GPN | BERSAMA</span>
-                  </div>
-                  
-                  <div class="qris-merchant-title" id="preview-mockup-merchant">TOKO INAYAH</div>
-
-                  <div class="qris-image-container">
-                    <img id="preview-mockup-img" src="/qris-master.png" alt="QRIS Code" onerror="this.onerror=null; this.src='/qris-master.png';">
-                  </div>
-
-                  <div class="qris-box-bottom" id="preview-mockup-nmid">
-                    NMID: ID1020025739371
-                  </div>
-                </div>
-
-                <button type="button" class="btn btn-success btn-block" style="font-weight:700; border-radius:8px; height:42px; margin-top:14px; pointer-events:none;">
-                  ✅ Konfirmasi Lunas
-                </button>
+          <div class="report-summary-cards staff-summary-cards">
+            <div class="summary-card card-metric-trx">
+              <div class="metric-icon-wrap icon-blue">🧾</div>
+              <div class="metric-content">
+                <h3>Transaksi Belum Lunas</h3>
+                <span id="debt-summary-count" class="summary-val">0</span>
+                <p class="metric-note">Total nota masih memiliki sisa hutang</p>
               </div>
             </div>
+            <div class="summary-card card-metric-omset">
+              <div class="metric-icon-wrap icon-green">💳</div>
+              <div class="metric-content">
+                <h3>Total Sisa Hutang</h3>
+                <span id="debt-summary-remaining" class="summary-val" style="color:#d97706;">Rp 0</span>
+                <p class="metric-note">Total tagihan yang belum terbayar</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="table-responsive report-table-wrap">
+            <table class="data-table modern-report-table">
+              <thead>
+                <tr>
+                  <th style="width: 140px;">No. Nota</th>
+                  <th style="width: 145px;">Tanggal</th>
+                  <th>Pelanggan</th>
+                  <th>Kasir</th>
+                  <th style="width: 120px; text-align: right;">Total Belanja</th>
+                  <th style="width: 120px; text-align: right;">Sudah Dibayar</th>
+                  <th style="width: 125px; text-align: right;">Sisa Hutang</th>
+                  <th style="width: 110px; text-align: center;">Status</th>
+                  <th style="width: 180px; text-align: center;">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="debts-table-body">
+                <tr><td colspan="9" class="empty-state-cell">Memuat daftar hutang...</td></tr>
+              </tbody>
+            </table>
           </div>
         </div>
       </section>
@@ -1885,53 +1830,86 @@
     </div>
   </div>
 
-  <!-- MODAL PEMBAYARAN QRIS (Cashier POS) -->
-  <div id="modal-qris-payment" class="modal-overlay hidden">
-    <div class="modal modal-qris-compact" style="max-width: 370px; width: 92%; text-align: center; padding: 16px 18px 18px; border-radius: 16px; box-shadow: 0 20px 40px rgba(0,0,0,0.45); position: relative;">
-      <button type="button" class="modal-close" id="btn-close-qris-modal" style="position: absolute; right: 12px; top: 12px; font-size: 1rem; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; cursor: pointer; border-radius: 50%; border: none; background: rgba(255,255,255,0.10); color: var(--text-muted);">✕</button>
-
-      <!-- Header: Judul + No Transaksi -->
-      <div style="margin-bottom: 10px; padding-top: 2px;">
-        <h3 style="font-weight: 700; color: var(--primary); font-size: 1.1rem; margin: 0 0 3px 0; display: flex; align-items: center; justify-content: center; gap: 6px;">
-          <span>📱</span><span>Pembayaran QRIS</span>
-        </h3>
-        <p style="font-size: 0.8rem; color: var(--text-muted); margin: 0;">No Transaksi: <strong id="qris-trx-doc" style="color: var(--text-main); font-family: monospace;">TK-TRX-0000</strong></p>
+  <!-- MODAL KONFIRMASI TRANSAKSI BELUM LUNAS (HUTANG) -->
+  <div id="modal-confirm-debt" class="modal-overlay hidden">
+    <div class="modal modal-enhanced" style="max-width:460px;">
+      <div class="modal-header">
+        <div class="modal-header-with-icon">
+          <div class="modal-icon-badge" style="background:rgba(245,158,11,0.15); color:#d97706;">⚠️</div>
+          <div>
+            <h3>Pembayaran Belum Lunas (Hutang)</h3>
+            <p class="modal-subtitle">Pembayaran kurang dari total belanja. Transaksi akan dicatat sebagai hutang.</p>
+          </div>
+        </div>
+        <button class="modal-close" id="btn-close-confirm-debt" type="button">✕</button>
       </div>
-
-      <!-- Kartu QRIS Resmi Toko -->
-      <div class="qris-card-display-wrapper">
-        <div class="qris-card-inner-box">
-          <div class="qris-card-top-row">
-            <span class="qris-brand-bold">QRIS</span>
-            <span class="qris-gpn-label" id="qris-modal-bank">GPN | BERSAMA</span>
-          </div>
-          <div class="qris-merchant-sub" id="qris-modal-merchant">TOKO INAYAH</div>
-
-          <div class="qris-image-stage" style="padding: 6px 0;">
-            <img id="qris-qr-image" src="/qris-master.png" alt="QRIS Code" class="qris-main-img"
-              onerror="this.onerror=null; this.src='/qris-master.png?v=1'">
-          </div>
-
-          <div class="qris-nmid-label" id="qris-footer-code">NMID: ID1020025739371</div>
+      <div class="modal-body" style="padding:18px 20px;">
+        <div class="debt-confirm-summary">
+          <div class="debt-sum-row"><span>Total Belanja:</span><strong id="debt-conf-total">Rp 0</strong></div>
+          <div class="debt-sum-row"><span>Uang Diterima:</span><strong id="debt-conf-paid">Rp 0</strong></div>
+          <div class="debt-sum-row debt-sum-highlight"><span>Belum Lunas (Hutang):</span><strong id="debt-conf-remaining">Rp 0</strong></div>
+        </div>
+        <div class="form-group" style="margin-top:14px;">
+          <label for="debt-conf-customer">Nama Pelanggan / Catatan Hutang (Opsional)</label>
+          <input type="text" id="debt-conf-customer" placeholder="Contoh: Pak Budi / Bu Ani..." autocomplete="off">
+        </div>
+        <div class="modal-footer" style="margin-top:16px;">
+          <button type="button" class="btn btn-outline" id="btn-cancel-confirm-debt">Batal</button>
+          <button type="button" class="btn btn-primary" id="btn-proceed-confirm-debt">✅ Konfirmasi &amp; Simpan Hutang</button>
         </div>
       </div>
+    </div>
+  </div>
 
-      <!-- Elemen tersembunyi untuk kompatibilitas JS (tidak ditampilkan) -->
-      <span id="qris-total-amount" style="display:none;">Rp 0</span>
-      <div id="qris-status-box" style="display:none;">
-        <span class="pulse-indicator"></span>
-        <span id="qris-status-text">MENUNGGU PEMBAYARAN...</span>
+  <!-- MODAL PEMBAYARAN / PELUNASAN HUTANG -->
+  <div id="modal-pay-debt" class="modal-overlay hidden">
+    <div class="modal modal-enhanced" style="max-width:560px;">
+      <div class="modal-header">
+        <div class="modal-header-with-icon">
+          <div class="modal-icon-badge">💳</div>
+          <div>
+            <h3 id="pay-debt-title">Pembayaran Hutang</h3>
+            <p class="modal-subtitle" id="pay-debt-subtitle">No. Nota: -</p>
+          </div>
+        </div>
+        <button class="modal-close" id="btn-close-pay-debt" type="button">✕</button>
       </div>
+      <form id="form-pay-debt" class="modal-body custom-scrollbar" style="max-height:75vh; overflow-y:auto; padding:18px 20px;">
+        <input type="hidden" id="pay-debt-trx-id">
+        <div class="debt-confirm-summary">
+          <div class="debt-sum-row"><span>Pelanggan:</span><strong id="pay-debt-customer">-</strong></div>
+          <div class="debt-sum-row"><span>Total Belanja:</span><strong id="pay-debt-total">Rp 0</strong></div>
+          <div class="debt-sum-row"><span>Sudah Dibayar:</span><strong id="pay-debt-paid">Rp 0</strong></div>
+          <div class="debt-sum-row debt-sum-highlight"><span>Sisa Hutang:</span><strong id="pay-debt-remaining">Rp 0</strong></div>
+        </div>
 
-      <!-- Tombol Aksi Kasir -->
-      <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 14px;">
-        <button type="button" id="btn-qris-confirm" class="btn btn-success btn-block" style="font-weight: 700; font-size: 0.95rem; height: 44px; border-radius: 10px; letter-spacing: 0.3px;">
-          ✅ Konfirmasi Lunas
-        </button>
-        <button type="button" id="btn-qris-cancel" class="btn btn-outline-danger btn-block btn-sm" style="font-size: 0.82rem; height: 34px; border-radius: 8px;">
-          ❌ Batalkan Transaksi
-        </button>
-      </div>
+        <div id="pay-debt-input-section" style="margin-top:14px;">
+          <div class="form-group">
+            <label for="pay-debt-amount">Nominal Pembayaran (Rp) <span class="required">*</span></label>
+            <input type="text" inputmode="numeric" id="pay-debt-amount" placeholder="0" required autocomplete="off">
+            <div class="quick-cash-row" style="margin-top:8px;">
+              <button type="button" class="quick-cash-btn debt-quick-btn" data-value="10000">+10k</button>
+              <button type="button" class="quick-cash-btn debt-quick-btn" data-value="50000">+50k</button>
+              <button type="button" class="quick-cash-btn debt-quick-btn" data-value="100000">+100k</button>
+              <button type="button" class="quick-cash-btn exact-btn" id="btn-debt-pay-full">Lunasi Semua</button>
+            </div>
+          </div>
+          <div class="form-group" style="margin-top:10px;">
+            <label for="pay-debt-note">Catatan (Opsional)</label>
+            <input type="text" id="pay-debt-note" placeholder="Contoh: Cicilan ke-1 / Pelunasan..." autocomplete="off">
+          </div>
+        </div>
+
+        <div style="margin-top:16px;">
+          <label style="font-size:0.82rem; font-weight:700; color:var(--text-muted);">Riwayat Pembayaran Hutang</label>
+          <div id="pay-debt-history-list" class="debt-history-list"></div>
+        </div>
+
+        <div class="modal-footer" style="margin-top:16px;">
+          <button type="button" class="btn btn-outline" id="btn-cancel-pay-debt">Tutup</button>
+          <button type="submit" class="btn btn-primary" id="btn-submit-pay-debt">💾 Simpan Pembayaran</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -1968,6 +1946,7 @@
         <p><span>No Nota:</span> <span id="rec-number">TRX-0000</span></p>
         <p><span>Tanggal:</span> <span id="rec-date">2026-07-10 00:00:00</span></p>
         <p><span>Kasir:</span> <span id="rec-cashier">Staff</span></p>
+        <p id="rec-customer-row" style="display:none;"><span>Pelanggan:</span> <span id="rec-customer">-</span></p>
         <p id="rec-reprint-row" class="receipt-reprint-mark" style="display:none;">*** CETAK ULANG ***</p>
         <div class="divider-dashed"></div>
       </div>
@@ -1979,6 +1958,7 @@
         <p class="receipt-total-row"><span>Total Belanja:</span> <span id="rec-grand-total">Rp 0</span></p>
         <p class="receipt-total-row"><span>Uang Bayar:</span> <span id="rec-paid">Rp 0</span></p>
         <p class="receipt-total-row"><span>Kembalian:</span> <span id="rec-change">Rp 0</span></p>
+        <p class="receipt-total-row" id="rec-debt-row" style="display:none; font-weight:700;"><span>Sisa Hutang:</span> <span id="rec-debt">Rp 0</span></p>
       </div>
       <div class="divider-dashed"></div>
       <div class="receipt-footer">
