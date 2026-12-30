@@ -2805,110 +2805,62 @@ a {
    PRINT LAYOUT - THERMAL PRINTER STRUKS ONLY
    ========================================================================== */
 
-/* Area struk disembunyikan total di screen */
+@page {
+  margin: 0;
+}
+
 .receipt-print-only {
   display: none;
 }
 
 @media print {
-  /* Sembunyikan semua elemen UI utama */
-  body * {
-    visibility: hidden;
+  html, body {
+    margin: 0 !important;
+    padding: 0 !important;
+    height: auto !important;
+    min-height: 0 !important;
+    background: #fff !important;
   }
-  
-  /* Hanya tampilkan area struk print */
-  #print-receipt-area, #print-receipt-area * {
-    visibility: visible;
+
+  body > *:not(#print-receipt-area) {
+    display: none !important;
   }
-  
+
   #print-receipt-area {
     display: block !important;
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 58mm; /* Standar thermal printer kasir */
-    color: #000;
-    background-color: #fff;
-    padding: 2mm;
-    font-family: 'Courier New', Courier, monospace;
-    font-size: 10pt;
+    width: 48mm;
+    box-sizing: border-box;
+    padding: 0 1mm;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 9pt;
+    font-weight: bold;
     line-height: 1.3;
-  }
-  
-  /* Reset background warna untuk print */
-  body {
-    background-color: #fff !important;
     color: #000 !important;
+    background: #fff !important;
   }
-  
-  .receipt-print-wrapper {
-    width: 100%;
+
+  #print-receipt-area * {
+    color: #000 !important;
+    box-sizing: border-box;
   }
-  
-  .receipt-header {
-    text-align: center;
-    margin-bottom: 4mm;
-  }
-  .receipt-header h2 {
-    font-size: 12pt;
-    font-weight: bold;
-    margin-bottom: 1mm;
-  }
-  .receipt-header p {
-    font-size: 8pt;
-    margin: 0;
-  }
-  
-  .receipt-meta {
-    font-size: 8pt;
-    margin-bottom: 3mm;
-  }
-  .receipt-meta p {
-    display: flex;
-    justify-content: space-between;
-    margin: 0;
-  }
-  
-  .divider-dashed {
-    border-top: 1px dashed #000;
-    margin: 2mm 0;
-  }
-  
-  .receipt-items {
-    font-size: 8pt;
-  }
-  .receipt-item-row {
-    margin-bottom: 2mm;
-  }
-  .receipt-item-row .item-title {
-    font-weight: bold;
-    display: block;
-  }
+
+  #print-receipt-area h2 { font-size: 13pt; margin: 0 0 1mm; }
+  #print-receipt-area p  { margin: 0; }
+
+  .receipt-header, .receipt-footer { text-align: center; }
+  .receipt-footer { font-size: 8pt; margin-top: 3mm; }
+
+  .receipt-meta p,
+  .receipt-total-row,
   .receipt-item-row .item-calc {
     display: flex;
     justify-content: space-between;
+    gap: 2mm;
   }
-  
-  .receipt-totals {
-    font-size: 8pt;
-  }
-  .receipt-total-row {
-    display: flex;
-    justify-content: space-between;
-    margin: 0;
-  }
-  .receipt-total-row:first-child {
-    font-weight: bold;
-  }
-  
-  .receipt-footer {
-    text-align: center;
-    font-size: 7pt;
-    margin-top: 4mm;
-  }
-  .receipt-footer p {
-    margin: 0;
-  }
+
+  .item-title { display: block; overflow-wrap: anywhere; }
+  .receipt-item-row { margin-bottom: 2mm; }
+  .divider-dashed { border-top: 1px dashed #000; margin: 2mm 0; }
 }
 
 /* Dynamic QRIS Pulse Animation */
@@ -5283,119 +5235,6 @@ a {
   justify-content: center;
   gap: 8px;
 }
-
-/* ==========================================================================
-   PRINT LAYOUT - THERMAL PRINTER STRUKS ONLY
-   ========================================================================== */
-
-/* Area struk disembunyikan total di screen */
-.receipt-print-only {
-  display: none;
-}
-
-@media print {
-  /* Sembunyikan semua elemen UI utama */
-  body * {
-    visibility: hidden;
-  }
-  
-  /* Hanya tampilkan area struk print */
-  #print-receipt-area, #print-receipt-area * {
-    visibility: visible;
-  }
-  
-  #print-receipt-area {
-    display: block !important;
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 58mm; /* Standar thermal printer kasir */
-    color: #000;
-    background-color: #fff;
-    padding: 2mm;
-    font-family: 'Courier New', Courier, monospace;
-    font-size: 10pt;
-    line-height: 1.3;
-  }
-  
-  /* Reset background warna untuk print */
-  body {
-    background-color: #fff !important;
-    color: #000 !important;
-  }
-  
-  .receipt-print-wrapper {
-    width: 100%;
-  }
-  
-  .receipt-header {
-    text-align: center;
-    margin-bottom: 4mm;
-  }
-  .receipt-header h2 {
-    font-size: 12pt;
-    font-weight: bold;
-    margin-bottom: 1mm;
-  }
-  .receipt-header p {
-    font-size: 8pt;
-    margin: 0;
-  }
-  
-  .receipt-meta {
-    font-size: 8pt;
-    margin-bottom: 3mm;
-  }
-  .receipt-meta p {
-    display: flex;
-    justify-content: space-between;
-    margin: 0;
-  }
-  
-  .divider-dashed {
-    border-top: 1px dashed #000;
-    margin: 2mm 0;
-  }
-  
-  .receipt-items {
-    font-size: 8pt;
-  }
-  .receipt-item-row {
-    margin-bottom: 2mm;
-  }
-  .receipt-item-row .item-title {
-    font-weight: bold;
-    display: block;
-  }
-  .receipt-item-row .item-calc {
-    display: flex;
-    justify-content: space-between;
-  }
-  
-  .receipt-totals {
-    font-size: 8pt;
-  }
-  .receipt-total-row {
-    display: flex;
-    justify-content: space-between;
-    margin: 0;
-  }
-  .receipt-total-row:first-child {
-    font-weight: bold;
-  }
-  
-  .receipt-footer {
-    text-align: center;
-    font-size: 7pt;
-    margin-top: 4mm;
-  }
-  .receipt-footer p {
-    margin: 0;
-  }
-}
-
-
-
 
 /* ================= FEATURES: Draft, Reprint, Combobox, Report Filters ================= */
 .pos-secondary-actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
